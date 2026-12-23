@@ -10,6 +10,21 @@ test_no_target_data_needed (test_aether.TimeTests.test_no_target_data_needed) ..
 test_score_saved_actions (test_aether.TimeTests.test_score_saved_actions) ... ok
 test_size (test_aether.TimeTests.test_size) ... ok
 test_unavailable_labels (test_aether.TimeTests.test_unavailable_labels) ... ok
+test_forward_backward_matches_exhaustive_paths (test_hybrid.RegimeTests.test_forward_backward_matches_exhaustive_paths) ... ok
+test_gap_and_filter_causality (test_hybrid.RegimeTests.test_gap_and_filter_causality) ... ok
+test_states_and_constant_history (test_hybrid.RegimeTests.test_states_and_constant_history) ... ok
+test_ties_and_majority (test_hybrid.RegimeTests.test_ties_and_majority) ... ok
+test_extended_packets (test_hybrid.ReplayTests.test_extended_packets) ... ok
+test_frozen_morning (test_hybrid.ReplayTests.test_frozen_morning) ... ok
+test_inputs_only_no_unpublished_outcomes (test_hybrid.ReplayTests.test_inputs_only_no_unpublished_outcomes) ... ok
+test_invalid_and_withheld_features (test_hybrid.ReplayTests.test_invalid_and_withheld_features) ... ok
+test_log_interpolation (test_hybrid.ReplayTests.test_log_interpolation) ... ok
+test_matched_net_comparisons (test_hybrid.ReplayTests.test_matched_net_comparisons) ... ok
+test_only_eligible_neighbors_and_causal_parameters (test_hybrid.ReplayTests.test_only_eligible_neighbors_and_causal_parameters) ... ok
+test_reject_bad_frames (test_hybrid.ReplayTests.test_reject_bad_frames) ... ok
+test_after_cutoff_cannot_be_forward (test_ledger.LedgerTests.test_after_cutoff_cannot_be_forward) ... ok
+test_reject_modified_data (test_ledger.LedgerTests.test_reject_modified_data) ... ok
+test_separate_and_score_once (test_ledger.LedgerTests.test_separate_and_score_once) ... ok
 test_range_checks (test_market.FixedPointTests.test_range_checks) ... ok
 test_signed_accumulation (test_market.FixedPointTests.test_signed_accumulation) ... ok
 test_threshold (test_market.FixedPointTests.test_threshold) ... ok
@@ -25,6 +40,6 @@ test_snapshot (test_market.MarketDataTests.test_snapshot) ... ok
 test_trading_sides_and_friction (test_market.MarketDataTests.test_trading_sides_and_friction) ... ok
 
 ----------------------------------------------------------------------
-Ran 25 tests in 2.334s
+Ran 40 tests in 2.753s
 
 OK

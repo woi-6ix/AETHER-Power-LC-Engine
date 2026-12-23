@@ -1,46 +1,68 @@
 # AETHER — Power Trading LSTM Engine
 
-**AION Quant Labs · Ontario electricity research · v0.2 · December 23, 2026**
+**AION Quant Labs · Ontario electricity research · v0.3 · December 23, 2026**
 
-AETHER estimates the gap between real-time and day-ahead electricity prices in the Toronto virtual zone. A small PyTorch LSTM learns from past prices and morning grid forecasts. The Sipeed Tang Nano 9K runs the same network in fixed-point arithmetic. This release includes a routed SRAM image for the Basic Kit, an offline replay and a serial verification tool.
+AETHER forecasts the Toronto virtual zone’s hourly real-time price minus its day-ahead price. It evaluates Lorentzian Classification (LC), a two-state hidden Markov model (HMM), the original LSTM and equal-weight combinations. The same Sipeed Tang Nano 9K image can run LC + HMM, all three together, or the original LSTM. Training stays on the PC.
 
-**Status** — The software, HDL simulations and open-source FPGA build have passed. The image still needs a physical board test. The software has no order submission, brokerage credentials, or automated trading connection.
+**Main finding.** On November 26 through December 22, LC + HMM earned a simulated CAD 625.07 after assumed costs. It beat the LSTM by CAD 87.60 and trailed selling every hour by CAD 28.84. It made 105 sales, no purchases and three passes. The strategy mostly reproduced the prevailing direction. This sample does not establish an edge.
 
-## Three ways to start
+## Where to start
 
-1. **Explore the results.** Open [AETHER_Report.html](AETHER_Report.html) in a browser. Select *Last 6 days*. Compare the LSTM with always selling, and change the assumed trading cost. Select any cell in the heat map for one forecast and the realized prices.
-2. **Trace one decision.** In the extracted AETHER folder, run the commands below with Python 3.12. Both use only the standard library.
-3. **Try the board.** Follow the [schematic and first-test guide](docs/AETHER_Tang_Nano_9K.pdf). The [hardware notes](hardware/README.md) include build instructions, serial framing and troubleshooting. The first USB test uses the supplied image and saved historical inputs. No model training is needed.
+- **Explore the replay.** Download the repository and open [AETHER_Report.html](AETHER_Report.html) locally. Switch between the main 27 days and the expanded 31 days. Change the assumed cost or select any hour to see its neighbors, regime estimate, prices and simulated P&L.
+- **Trace a decision.** The following commands use the Python 3.12 standard library and the included reference files. A serial port is optional.
+- **Try the FPGA.** Follow the [pin schematic and Windows guide](docs/AETHER_Tang_Nano_9K.pdf) and [hardware instructions](hardware/README.md). The routed image and digital simulations passed. Physical testing remains open.
 
 ```powershell
 py -3.12 inspect_hour.py 2026-12-15 19
-py -3.12 board.py
+py -3.12 board.py --mode pair
+py -3.12 board.py --mode hybrid
 ```
 
-On December 15, HE 19, real-time averaged CAD 144.85/MWh and day-ahead cleared at CAD 59.59/MWh. The LSTM predicted −1.07 and passed under the ±2 rule. The price-only trees predicted −2.80 and sold, losing CAD 86.26 after assumed costs. The LSTM missed the spike too. Its decision happened to keep it out of this trade.
+On December 15, HE19, five of seven neighbors had negative spreads. The HMM assigned a 99.8% probability to the higher grid pressure state, yet both state-specific historical means were negative. LC + HMM predicted −6.26 CAD/MWh. The actual spread reached +85.26. Its sale lost CAD 86.26 including assumed costs. The LSTM passed. This hour illustrates why the state probability alone cannot tell us which direction to trade.
 
-## What changed in v0.2
+## Results
 
-- The new PyTorch network uses 7 daily steps, 12 features per step, 4 hidden units, one linear output and 293 trainable parameters. Daily model and scaler snapshots are in [results/lstm.json](results/lstm.json).
-- The FPGA computes the complete recurrent network and scores one hour per request. A hardware multiplier is shared across gates. The original ridge circuit remains an independent simulation benchmark.
-- The frozen sample now contains 90 price days, 4,320 five-minute Toronto prices and 48 eligible grid forecasts from [498 IESO source reports](data/sources.csv). The six added days are reported separately.
-- A 90th-percentile model can veto a proposed sale. This experiment skipped 31 sales and reduced simulated net P&L by CAD 298.22. It is disabled by default in the board test. Both variants remain in the comparison.
-- [paper.py](paper.py) can produce a dated forecast without tomorrow’s prices or tonight’s real-time outcomes. [settle.py](settle.py) checks saved decisions against later prices without fitting the model again. [ROADMAP.md](ROADMAP.md) explains how to run the pair.
+Four one-hour decisions per delivery day, HE17–20 in fixed EST. Each simulated position assumes 1 MW cleared in full for one hour. A bid earns the spread, an offer earns its negative, and each cleared MWh costs an illustrative CAD 1. AETHER bids above +2 CAD/MWh, offers below −2 and passes on ties or inside the band. No orders were placed.
 
-## What the replay found
+| Model or rule | Trades / 108 | MAE, CAD/MWh | Net, CAD | Max daily drawdown, CAD |
+|---|---:|---:|---:|---:|
+| **LC + HMM** | **105** | **12.35** | **625.07** | **165.28** |
+| LSTM + LC + HMM | 104 | 11.92 | 564.51 | 165.28 |
+| LSTM | 88 | 11.88 | 537.47 | 86.99 |
+| LC | 102 | 12.45 | 597.53 | 139.11 |
+| HMM | 105 | 13.12 | 607.38 | 165.28 |
+| LSTM + LC | 91 | 11.79 | 527.32 | 156.31 |
+| LSTM + HMM | 98 | 12.00 | 584.96 | 159.11 |
+| Euclidean kNN | 99 | 12.65 | 578.12 | 138.82 |
+| Matched hourly mean | 107 | 12.80 | 619.82 | 165.28 |
+| Matched hourly median | 108 | 14.58 | 653.91 | 165.28 |
+| Price trees | 95 | 11.36 | 541.30 | 141.57 |
+| Grid trees | 98 | 11.99 | 591.78 | 147.32 |
+| Always sell | 108 | — | 653.91 | 165.28 |
+| Always pass | 0 | — | 0.00 | 0.00 |
 
-Each morning is a new fit. Each position assumes a fully cleared 1 MW for one hour, with CAD 1 per traded MWh in total costs. Skipped hours have zero cost. The last six days are additional retrospective observations. They were not a live trading trial.
+**Where the difference came from.** Compared with selling every hour, LC + HMM skipped December 17 HE17 and December 18 HE17 and HE19. The skipped sales would have netted CAD 15.625, −0.3875 and 13.605. On the other 105 hours it made exactly the same decision. Compared with the LSTM, it had greater drawdown and higher absolute forecast error. LC beat matched Euclidean neighbors by CAD 19.41 on seven changed actions. HMM trailed the matched hourly mean by CAD 12.44 on two changed actions.
 
-| Rule | Original 21 days, CAD | Added 6 days, CAD | All 27 days, CAD | MAE, CAD/MWh | Max daily drawdown, CAD |
+| Window | Hours | LC + HMM | Three models | LSTM | Always sell |
 |---|---:|---:|---:|---:|---:|
-| LSTM | +559.47 | −22.00 | +537.47 | 11.88 | 86.99 |
-| LSTM with sell veto | +307.09 | −67.84 | +239.25 | 11.88 | 113.15 |
-| Price-only trees | +478.33 | +62.97 | +541.30 | 11.36 | 141.57 |
-| Grid trees | +468.66 | +123.12 | +591.78 | 11.99 | 147.32 |
-| Always sell | +473.43 | +180.48 | +653.91 | — | 165.28 |
-| Always pass | 0 | 0 | 0 | — | 0 |
+| Nov 26 – Dec 16 | 84 | 473.43 | 473.43 | 559.47 | 473.43 |
+| Dec 17–22 | 24 | 151.64 | 91.08 | −22.00 | 180.48 |
+| Main, Nov 26 – Dec 22 | 108 | 625.07 | 564.51 | 537.47 | 653.91 |
+| Earlier start, Nov 22 – Dec 22 | 124 | 463.49 | 402.94 | 375.90 | 492.34 |
 
-The LSTM earned CAD 116.44 less than always selling under these assumptions. It had a smaller daily drawdown. A single season, four correlated hours per day and an initially small training set leave substantial uncertainty. The study shows no reliable trading advantage. See [all comparisons](results/periods.csv), [daily cutoffs](results/cutoffs.csv), [individual decisions](results/decisions.csv) and [risk diagnostics](results/risk.csv).
+All figures above are simulated CAD. The 31-day check adds four older days to the exact same 27-day replay. It is the earliest start supported by the frozen LSTM history. LC + HMM drawdown rose to CAD 368.15. The dates overlap, and all windows are retrospective. The new model design was developed after the original sample had been studied.
+
+[Full results](results/summary.csv) include RMSE, spread sign accuracy on nonzero outcomes, profitable fraction of traded hours after costs, best and worst days. [Paired comparisons](results/comparisons.csv) show the same actions recosted at CAD 0, 1 and 3 per MWh. For LC + HMM versus LSTM, the central 95% of 5,000 resampled net differences ranged from −251.05 to +395.51 CAD. The resampling uses circular blocks of three delivery days and seed 918. It preserves the four hours together. This is a sensitivity check on a short season, with no adjustment for multiple comparisons. See [changed actions](results/deviations.csv), [periods](results/periods.csv) and [the longer window](results/window31.csv).
+
+## How the models work
+
+The engine trains separately for each decision morning. LC and HMM use the most recent 64 or fewer complete eligible evenings, with 20–46 evenings in the main replay. The original LSTM has its own seven-day window requirement. The models share evaluation dates, decision clock and transaction assumptions.
+
+1. **LC** compares the same delivery hour across eligible days. It uses weekend status, the previous DA price, two-day lagged spread, seven-day mean spread, residual demand, residual ramp, wind and unavailable nuclear capacity. Standardize per hour using training data alone, then clip to ±6. Rank by the sum of `log1p(abs(x − y))` across features, with older dates winning exact ties. Use the median of seven neighbors. A forecast above or below the hurdle requires at least four of seven outcomes beyond it. The displayed positive and negative counts refer to zero. The search uses exact neighbors and power-specific inputs.
+2. **HMM** uses one observation per day, the four-hour mean of demand less wind and solar plus unavailable nuclear MW. This pressure proxy omits other generation, imports and network constraints. The two fitted states are ordered by lower and higher mean pressure. Training uses 20 Baum-Welch passes, Gaussian emissions, a 0.10 standardized variance floor and one pseudo-transition per cell. Gaps restart from equal probabilities. The model uses filtered training probabilities to estimate an hourly spread for each state, shrinking it toward the pooled hour mean with four pseudo-days. It then filters the D−1 and D forecast inputs without their outcomes. Its forecast weights the two means by the final probabilities.
+3. **Blends** average forecasts in CAD/MWh with equal weights and apply the original threshold once. There are no weights selected for the best replay P&L. The optional LSTM sell veto remains a separate comparison. The same-hour mean, median and Euclidean kNN use the same eligible history as LC and HMM. No news or sentiment input was used, since the frozen sample lacks a timestamped article archive.
+
+[Neighbor dates, distances and probabilities](results/signals.csv) and [daily model parameters](results/hybrid_models.json) expose each prediction. The fixed-point models matched all 108 decisions for each blend in the main window. Maximum absolute differences were 0.0252 CAD/MWh for the pair and 0.04695 for the three-model blend. Rounding can change future neighbors or threshold decisions.
 
 ## Reproduce the experiment
 
@@ -53,6 +75,7 @@ $py = ".\.venv\Scripts\python.exe"
 & $py -m pip install -r requirements-tested.txt
 & $py -m unittest discover -s tests -v
 & $py run.py --out fresh_results
+& $py sensitivity.py --out fresh_results --verify-paper
 & $py paper.py 2026-12-22
 ```
 
@@ -64,10 +87,13 @@ python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements-tested.txt
 .venv/bin/python -m unittest discover -s tests -v
 .venv/bin/python run.py --out fresh_results
+.venv/bin/python sensitivity.py --out fresh_results --verify-paper
 .venv/bin/python paper.py 2026-12-22
 ```
 
-The bundled reference used Python 3.12.16 on Linux and PyTorch 2.8.0+cpu. Some tree splits and floating-point results can vary by platform. Use the bundled [test cases](results/requests.json) for bit-exact hardware verification. To regenerate the bundled outputs intentionally, run `python run.py` and then `python report/build.py`. Use separate output folders for other assumptions, for example `python run.py --cost 3 --threshold 2 --out sensitivity/cost3`. The interactive report holds decisions fixed as costs vary.
+The bundled reference used Python 3.12.16 on Linux and PyTorch 2.8.0+cpu. Some tree splits and floating-point results can vary by platform. Use the bundled [test cases](results/requests.json) for bit-exact hardware verification. To regenerate the bundled outputs intentionally, run `python run.py`, `python sensitivity.py --verify-paper` and `python report/build.py` in that order. Use separate output folders for other assumptions, for example `python run.py --cost 3 --threshold 2 --out sensitivity/cost3`. The interactive report holds decisions fixed as costs vary.
+
+The sensitivity command checks every overlapping result and independently rebuilds each morning after removing future prices. It reconciled 1,984 saved actions and net results across 16 rules, four hours and 31 days. For one example involving later data, use `python paper.py 2026-12-24 --morning examples/2026-12-24`. The [saved example](examples/2026-12-24/forecast.csv) was reconstructed after the cutoff. It is excluded from the backtest. See [the paper workflow](ROADMAP.md) for collection, settlement and cumulative results.
 
 ## What was available at the decision time
 
@@ -88,7 +114,10 @@ No bid curves, clearing probabilities, partial fills, uplift schedule, market im
 | [Data notes](data/README.md) | Refresh steps, date conventions, quality flags and source lineage |
 | [engine.py](engine.py) and [sequence.py](sequence.py) | Causal features, split rules, fitted models and export |
 | [experiment.py](experiment.py), [run.py](run.py) | Risk comparison, P&L, costs, drawdown and output tables |
-| [chip.py](chip.py), [board.py](board.py) | Integer reference, USB commands and verification |
+| [hybrid.py](hybrid.py), [regime.py](regime.py) | Neighbor search, daily state estimation and blend weights |
+| [diagnostics.py](diagnostics.py), [sensitivity.py](sensitivity.py) | Matched deltas, start-date check and independent paper reconciliation |
+| [paper.py](paper.py), [settle.py](settle.py), [ledger.py](ledger.py) | Save decisions, score them and compare dated runs |
+| [chip.py](chip.py), [hybrid_chip.py](hybrid_chip.py), [board.py](board.py) | Integer references, USB commands and verification |
 | [hardware](hardware/README.md) | RTL, package constraints, clock, tests and compiled image |
 | [Research plan](ROADMAP.md) | Forward logging, falsification criteria and board measurements |
 

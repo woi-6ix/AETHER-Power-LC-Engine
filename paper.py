@@ -11,9 +11,10 @@ import json
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+import hybrid
 from chip import ACTIONS as CODES, infer
 from download import DA, HOURS, ROOT, download, market_files
-from engine import ACTIONS, DAY, EST, cutoff, features, load_data, panel
+from engine import ACTIONS, DAY, EST, cutoff, features, load_data, panel, num
 from fixed import decide
 from forecasts import ADEQ, grab
 from sequence import fit_fold, windows
@@ -36,33 +37,61 @@ def extend(prices, grid, day, folder):
     received = datetime.now(timezone.utc)
     if start <= day - 2 * DAY:
         build(cache, folder / "history", start, day - 2 * DAY)
-        more, more_grid = load_data(folder / "history")
-        prices.update(more)
-        grid.update(more_grid)
+    export_morning(day, cache, folder)
+    replay_morning(prices, grid, day, folder)
+    return {"started_utc": fetch_start.isoformat(), "received_by_utc": received.isoformat()}
+
+
+def export_morning(day, cache, folder):
+    """Freeze only the required next-day DA prices and two forecast vintages."""
+    earlier = day - DAY
     manifest = []
+    da_name = f"PUB_{DA}_{earlier:%Y%m%d}.xml"
     stamp, body = document(cache / da_name, DA, earlier, manifest)
-    for he, value in day_ahead(body).items():
-        prices[earlier, he] = dict(da=value, da_at=datetime.fromisoformat(stamp))
+    prices = [
+        dict(date=str(earlier), he=h, da=value, da_est=stamp)
+        for h, value in day_ahead(body).items()
+    ]
     with (cache / "forecast_index.csv").open(encoding="utf-8") as stream:
         refs = {date.fromisoformat(r["date"]): r for r in csv.DictReader(stream)}
+    grid = []
     for d in (earlier, day):
         if d not in refs:
             raise ValueError(f"No eligible morning forecast for {d}")
         ref = refs[d]
         stamp, body = document(cache / ref["filename"], ADEQ, d, manifest)
-        known = max(datetime.fromisoformat(t) for t in (stamp, ref["posted_est"]))
-        for g in physical(body):
-            grid[d, g["he"]] = dict(
-                g,
-                known=known,
-                filename=ref["filename"],
-                residual_mw=g["demand_mw"] - g["wind_mw"] - g["solar_mw"],
-            )
+        grid.extend(dict(**ref, created_est=stamp, **g) for g in physical(body))
     write_csv(folder / "morning_sources.csv", manifest)
-    return {"started_utc": fetch_start.isoformat(), "received_by_utc": received.isoformat()}
+    write_csv(folder / "morning_da.csv", prices)
+    write_csv(folder / "morning_grid.csv", grid)
 
 
-def predict(prices, grid, day, threshold=2.0):
+def replay_morning(prices, grid, day, folder):
+    """Attach a saved input bundle to a compatible historical seed."""
+    from engine import read_table
+
+    # If a collection filled a gap after the seed, include its historical extracts.
+    if (folder / "history").is_dir():
+        more, more_grid = load_data(folder / "history")
+        if any(d > day - 2 * DAY for d, h in more):
+            raise ValueError("Unexpected delivery prices in history")
+        prices.update(more)
+        grid.update(more_grid)
+    da = read_table(folder / "morning_da.csv")
+    physicals = read_table(folder / "morning_grid.csv")
+    if set(da) != {(day - DAY, h) for h in HOURS} or set(physicals) != {
+        (d, h) for d in (day - DAY, day) for h in (min(HOURS) - 1, *HOURS)
+    }:
+        raise ValueError("Incorrect or incomplete morning snapshot")
+    for key, row in da.items():
+        prices[key] = dict(da=num(row, "da"), da_at=datetime.fromisoformat(row["da_est"]))
+    for key, row in physicals.items():
+        known = max(datetime.fromisoformat(row[k]) for k in ("created_est", "posted_est"))
+        residual = num(row, "demand_mw") - num(row, "wind_mw") - num(row, "solar_mw")
+        grid[key] = dict(row, known=known, residual_mw=residual)
+
+
+def predict_all(prices, grid, day, threshold=2.0):
     """Reconstruct morning inputs. The target and previous real-time outcome are unnecessary."""
     history = {k: v for k, v in prices.items() if k[0] <= day - 2 * DAY}
     past = panel(history, grid)
@@ -76,8 +105,13 @@ def predict(prices, grid, day, threshold=2.0):
             context.append(f)
     test = context[-len(HOURS) :]
     preds, bundle = fit_fold(train, test, windows(past + context), threshold)
-    decisions, cases = [], []
-    for row, p in zip(test, preds):
+    signals, hybrid_state = hybrid.fold(train, context, preds)
+    decisions, cases, frames = [], [], []
+    for row, p, (scores, detail, frame) in zip(test, preds, signals, strict=True):
+        frames.append(frame)
+        actions = {k + "_action": ACTIONS[decide(v, threshold)] for k, v in scores.items()}
+        actions["fixed_hybrid_action"] = CODES[frame["code"]]
+        actions["fixed_lc_hmm_action"] = CODES[frame["pair_code"]]
         plain = infer(p["words"][:-1] + [0])[1]
         decisions.append(
             dict(
@@ -91,12 +125,24 @@ def predict(prices, grid, day, threshold=2.0):
                 fixed_action=CODES[plain],
                 q90=p["q90"],
                 filtered_fixed_action=CODES[p["code"]],
+                **scores,
+                **actions,
+                lc_neighbors=detail["neighbors"],
+                lc_positive=detail["positive"],
+                lc_negative=detail["negative"],
+                p_high=detail["p_high"],
+                hybrid_last_train=detail["last_train"],
             )
         )
         cases.append(
             dict(date=str(day), he=row["he"], words=p["words"], raw=p["raw"], code=p["code"])
         )
-    return decisions, cases, bundle
+    return decisions, cases, bundle, frames, hybrid_state
+
+
+def predict(prices, grid, day, threshold=2.0):
+    """Keep the original forecast, LSTM packets and weights interface."""
+    return predict_all(prices, grid, day, threshold)[:3]
 
 
 def main():
@@ -104,7 +150,9 @@ def main():
     p.add_argument("day", type=date.fromisoformat)
     p.add_argument("--data", type=Path, default=ROOT / "data")
     p.add_argument("--out", type=Path, default=ROOT / "paper_runs")
-    p.add_argument(
+    source = p.add_mutually_exclusive_group()
+    source.add_argument("--morning", type=Path, help="Replay saved morning extracts offline")
+    source.add_argument(
         "--fetch", action="store_true", help="Fetch public IESO inputs into a new folder"
     )
     args = p.parse_args()
@@ -114,32 +162,50 @@ def main():
     folder.mkdir(parents=True, exist_ok=False)
     prices, grid = load_data(args.data)
     receipt = extend(prices, grid, day, folder) if args.fetch else {}
-    decisions, cases, bundle = predict(prices, grid, day)
+    morning = folder if args.fetch else args.morning
+    if args.morning:
+        replay_morning(prices, grid, day, args.morning)
+    decisions, cases, bundle, frames, state = predict_all(prices, grid, day)
+    write_csv(folder / "forecast.csv", decisions)
     now = datetime.now(timezone.utc)
     gate = cutoff(day).replace(tzinfo=EST).astimezone(timezone.utc)
     # Never present a late reconstruction or a bundled replay as an advance forecast.
-    timing = (
-        "archived replay" if not args.fetch or now >= gate else "paper run saved before cutoff"
-    )
-    write_csv(folder / "forecast.csv", decisions)
+    timing = "archived replay" if not args.fetch or now >= gate else "paper run saved before cutoff"
     details = dict(
+        version="0.3",
+        threshold=2.0,
         mode=timing,
         forecast_sha256=hashlib.sha256((folder / "forecast.csv").read_bytes()).hexdigest(),
         recorded_utc=now.isoformat(),
         cutoff_utc=gate.isoformat(),
         **receipt,
+        morning_sha256={
+            name: hashlib.sha256((morning / name).read_bytes()).hexdigest()
+            for name in ("morning_grid.csv", "morning_da.csv", "morning_sources.csv")
+            if morning and (morning / name).exists()
+        },
         input_sha256={
             f: hashlib.sha256((args.data / f).read_bytes()).hexdigest()
             for f in ["toronto.csv", "ontario.csv"]
         },
     )
-    for file, obj in [("requests", cases), ("model", bundle), ("audit", details)]:
+    for file, obj in [
+        ("requests", cases),
+        ("model", bundle),
+        ("hybrid_requests", frames),
+        ("hybrid_model", state),
+        ("audit", details),
+    ]:
         (folder / (file + ".json")).write_text(
             json.dumps(obj, allow_nan=False, indent=2) + "\n", encoding="utf-8"
         )
     print(f"{timing} | {folder}")
     for row in decisions:
-        print(f"HE {row['he']} {row['forecast']:+.2f} CAD/MWh {row['action']}")
+        print(
+            f"HE {row['he']} | LC + HMM {row['lc_hmm']:+.2f} {row['lc_hmm_action']} | "
+            f"three models {row['hybrid']:+.2f} {row['hybrid_action']} | "
+            f"LSTM {row['forecast']:+.2f} {row['action']} | CAD/MWh"
+        )
 
 
 if __name__ == "__main__":

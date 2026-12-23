@@ -1,9 +1,10 @@
-"""Add the LSTM and a sell-side risk ablation to the existing replay."""
+"""Evaluate all sequence, classifier, regime and blended models on shared dates."""
 
 import numpy as np
+import hybrid
 
 from chip import ACTIONS as CODES, RAW_PER_CAD
-from engine import ACTIONS, splits, summarize
+from engine import ACTIONS, DAY, splits, summarize
 from fixed import decide
 from sequence import fit_fold, windows, QUANTILE, SELL_LIMIT
 
@@ -11,16 +12,27 @@ from sequence import fit_fold, windows, QUANTILE, SELL_LIMIT
 def augment(rows, horizon, threshold, cost, decisions, audit):
     index = windows(rows)
     bundles, cases, stats = [], [], []
+    hybrids, details, frames = [], [], []
     grid = {(r["date"], r["he"]): r for r in decisions if r["model"] == "grid"}
     for fold, (date, _, train, test) in enumerate(splits(rows, horizon)):
+        test = sorted(test, key=lambda r: r["he"])
         preds, state = fit_fold(train, test, index, threshold)
+        context = [r for r in rows if "vintage" in r and r["date"] in (date - DAY, date)]
+        extra, model = hybrid.fold(train, context, preds)
+        hybrids.append(model)
         bundles.append(state)
         audit[fold].update(
             n_lstm=state["n_train"],
             latest_lstm_label_est=state["last_label"],
             n_clipped_test=state["clipped_test"],
         )
-        for r, p in zip(test, preds):
+        audit[fold].update(
+            n_regime_days=len(model["training_dates"]),
+            last_regime_label_day=model["training_dates"][-1],
+        )
+        for r, p, (signals, detail, frame) in zip(test, preds, extra, strict=True):
+            details.append(detail)
+            frames.append(frame)
             base = grid[str(date), r["he"]]
             side = decide(p["forecast"], threshold)
             fixed_side = decide(p["fixed"], round(threshold * RAW_PER_CAD) / RAW_PER_CAD)
@@ -44,7 +56,17 @@ def augment(rows, horizon, threshold, cost, decisions, audit):
                     action_flip=int(quantized != guarded),
                 )
             )
+            positions = {k: decide(v, threshold) for k, v in signals.items()}
+            positions["fixed_hybrid"] = (0, 1, -1)[frame["code"]]
+            positions["fixed_lc_hmm"] = (0, 1, -1)[frame["pair_code"]]
+            references = {
+                "lc_hmm": (signals["fixed_lc_hmm"], CODES[frame["pair_code"]]),
+                "hybrid": (signals["fixed_hybrid"], CODES[frame["code"]]),
+                "lstm": (p["fixed"], ACTIONS[fixed_side]),
+                "guard": (p["fixed"], CODES[p["code"]]),
+            }
             for key, pred, pos in [
+                *((k, v, positions[k]) for k, v in signals.items()),
                 ("lstm", p["forecast"], side),
                 ("fixed_lstm", p["fixed"], fixed_side),
                 ("guard", p["forecast"], guarded),
@@ -52,6 +74,7 @@ def augment(rows, horizon, threshold, cost, decisions, audit):
                 ("aligned", p["comparator"], decide(p["comparator"], threshold)),
             ]:
                 gross = pos * r["y"]
+                fixed_score, fixed_action = references.get(key, ("", ""))
                 decisions.append(
                     dict(
                         base,
@@ -61,14 +84,12 @@ def augment(rows, horizon, threshold, cost, decisions, audit):
                         position_mw=pos,
                         gross=gross,
                         net=gross - abs(pos) * cost,
-                        fixed_score=p["fixed"] if key in ("lstm", "guard") else "",
-                        fixed_action=CODES[p["code"]]
-                        if key == "guard"
-                        else (ACTIONS[fixed_side] if key == "lstm" else ""),
+                        fixed_score=fixed_score,
+                        fixed_action=fixed_action,
                     )
                 )
     decisions.sort(key=lambda r: (r["date"], r["he"], r["model"]))
-    return bundles, cases, stats
+    return bundles, cases, stats, hybrids, details, frames
 
 
 def breakdown(decisions, diagnostics):

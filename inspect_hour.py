@@ -51,11 +51,18 @@ def explain(day, hour):
     )
     if int(price["flag_mask"]):
         print("At least one interval was flagged by IESO and retained as published.")
-    print(f"\n{'Rule':<12} {'Forecast':>10} {'Choice':>8} {'Gross CAD':>12} {'Net CAD':>10}")
+    signal = records("results/signals.csv", day, hour)[0]
+    print(f"\nLC    {signal['positive']} positive, {signal['negative']} negative of 7 neighbors")
+    print("      " + signal["neighbors"].replace("|", " "))
+    print(f"HMM   {float(signal['p_high']):.1%} probability of higher grid pressure")
+    print(
+        f"      State spreads {float(signal['low_mean']):+.2f} / {float(signal['high_mean']):+.2f} CAD/MWh"
+    )
+    print(f"\n{'Rule':<16} {'Forecast':>10} {'Choice':>8} {'Gross CAD':>12} {'Net CAD':>10}")
     for row in entries:
         pred = f"{float(row['forecast']):+.2f}" if row["forecast"] else "-"
         print(
-            f"{row['model']:<12} {pred:>10} {row['action']:>8} {float(row['gross']):>12.2f} {float(row['net']):>10.2f}"
+            f"{row['model']:<16} {pred:>10} {row['action']:>8} {float(row['gross']):>12.2f} {float(row['net']):>10.2f}"
         )
 
 

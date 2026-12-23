@@ -22,6 +22,17 @@ PRICE = ("weekend", "he18", "he19", "he20", "da_d1", "spread_d2", "spread_d7", "
 GRID = ("residual_mw", "residual_ramp_mw", "wind_mw", "nuclear_outage_mw")
 FEATURES = PRICE + GRID
 NAMES = {
+    "hybrid": "LSTM + LC + HMM",
+    "fixed_hybrid": "Fixed LSTM + LC + HMM",
+    "lc": "Lorentzian classifier",
+    "euclidean": "Euclidean kNN",
+    "hour_mean": "Matched hourly mean",
+    "hour_median": "Matched hourly median",
+    "hmm": "Grid HMM",
+    "lc_hmm": "LC + HMM",
+    "fixed_lc_hmm": "Fixed LC + HMM",
+    "lstm_lc": "LSTM + LC",
+    "lstm_hmm": "LSTM + HMM",
     "lstm": "LSTM",
     "fixed_lstm": "Fixed LSTM",
     "guard": "LSTM + sell filter",
@@ -276,11 +287,19 @@ def summarize(decisions):
         equity = np.cumsum([0.0, *[daily[k] for k in sorted(daily)]])
         errors = [abs(r["spread"] - r["forecast"]) for r in rows if r["forecast"] is not None]
         mae = float(np.mean(errors)) if errors else None
+        signs = [
+            np.sign(r["spread"]) == np.sign(r["forecast"])
+            for r in rows
+            if r["forecast"] is not None and r["spread"] != 0
+        ]
         summary.append(
             dict(
                 model=key,
                 n=len(rows),
                 mae=mae,
+                rmse=float(np.sqrt(np.mean(np.square(errors)))) if errors else None,
+                direction_accuracy=float(np.mean(signs)) if signs else None,
+                win_fraction=sum(r["net"] > 0 for r in trades) / len(trades) if trades else None,
                 trades=len(trades),
                 bid=sum(r["position_mw"] == 1 for r in trades),
                 offer=sum(r["position_mw"] == -1 for r in trades),

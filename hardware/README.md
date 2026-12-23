@@ -39,7 +39,7 @@ py -3.12 -m pip install pyserial==3.5
 py -3.12 -m serial.tools.list_ports -v
 ```
 
-Substitute the port belonging to the board. On Linux or macOS use `python3` and the enumerated device name. Do not use a guessed port. Close any serial terminal using it first.
+The commands below exercise standalone LSTM. See [extended commands](#extended-lc--hmm-and-lstm-commands) for LC + HMM and the three-model blend. Substitute the port belonging to the board. On Linux or macOS use `python3` and the enumerated device name. Do not use a guessed port. Close any serial terminal using it first.
 
 ```powershell
 py -3.12 board.py --port COM5 --date 2026-12-22 --he 19
@@ -47,7 +47,7 @@ py -3.12 board.py --port COM5
 py -3.12 board.py --port COM5 --filter
 ```
 
-The first test expects +5.7597 CAD/MWh and BID. The full plain run expects 20 passes, 12 bids and 76 offers. With the filter, expect 51 passes, 12 bids and 45 offers. A timeout, bad checksum, wrong tag or integer mismatch stops the test. A good frame clears LED6. If the clock LED does not blink, check the data cable, target selection and SRAM loading. If LED6 lights, press and release the pin 3 button, then check the correct USB port and settings. Never clear a mismatch by trusting an unchecked response.
+The standalone LSTM test expects +5.7597 CAD/MWh and BID. The full plain run expects 20 passes, 12 bids and 76 offers. With the filter, expect 51 passes, 12 bids and 45 offers. A timeout, bad checksum, wrong tag or integer mismatch stops the test. A good frame clears LED6. If the clock LED does not blink, check the data cable, target selection and SRAM loading. If LED6 lights, press and release the pin 3 button, then check the correct USB port and settings. Never clear a mismatch by trusting an unchecked response.
 
 ## Verification and build
 
@@ -63,11 +63,45 @@ python build_fpga.py
 
 On Linux or macOS create the environment with `python3.12 -m venv .eda` and activate it using `source .eda/bin/activate`. On Windows where activation is restricted, add the local scripts folder to the session using `$env:Path = "$PWD\.eda\Scripts;$env:Path"` and use `.\.eda\Scripts\python.exe` explicitly. The first YoWASP invocation may take several minutes. The build writes to `build/`, never contacts a board and never changes the supplied release. For native tools on PATH, use `python build_fpga.py --native` with recent Yosys, nextpnr-himbaechel and gowin_pack.
 
-The supplied [SRAM image](release/aether.fs) was built twice with identical SHA-256 results using the pinned toolchain and seed 918. [Post-route JSON](release/route.json) reports 1,290/8,640 LUT4s, 723/6,480 flip-flops, 2/26 BSRAM blocks and 1/20 18×18 multipliers. The advertised 468 Kbit is 58.5 KiB of block RAM. One block stores input words and one stores activations. No PSRAM interface or PLL is used. The log lists unused PSRAM ports and an earlier LUT count during packing. Use the JSON for final figures.
+The supplied [SRAM image](release/aether.fs) was built twice with identical SHA-256 results using the pinned toolchain and seed 918. [Post-route JSON](release/route.json) reports 3,724/8,640 LUT4s, 1,613/6,480 flip-flops, 5/26 BSRAM blocks and 5/20 18×18 multipliers. The design uses block RAM for the training rows, LSTM input and parameter memory, activations and log table. It uses neither PSRAM nor a PLL. Use the JSON for resource counts after routing.
 
-The clock target passed. The estimated post-route maximum was 96.24 MHz for the internal path, with a 27 MHz operating clock. This estimate does not establish board timing, latency, throughput or power. [RTL simulation](release/simulation.txt) covered 108 plain and 108 filtered LSTM runs, 14 threshold cases and 40 randomized stress cases. Both UART tests covered all three actions, corrupt data, timeout and recovery. The original 13-tap ridge circuit passed 1,118 vectors independently. Only the LSTM design is in this bitstream.
+The 27 MHz clock constraint passed with an estimated maximum of 45.53 MHz. The [RTL test log](release/simulation.txt) covers 155 independent cases for each new mode, 270 standalone LSTM cases and 1,118 reference ridge cases. Each new mode checks 108 historical requests, 40 stress frames and seven tie and threshold cases. The testbench compares the selected median, filtered probability, HMM spread, final sum and action. UART tests at dividers 8 and 234 check legacy and extended frames, malformed inputs, reset and recovery. The ridge reference is simulation-only. These are software tests. Physical USB performance, timing and power remain unmeasured.
 
-## Data path and request format
+## Extended LC + HMM and LSTM commands
+
+Use this release’s image with the updated host. The original `board.py` default is still the LSTM. Load the SRAM image above before specifying a serial port. Omit `--port COM5` to check the host without a board. The earlier v0.2 SRAM file does not implement either extended mode.
+
+```powershell
+py -3.12 board.py --mode pair --port COM5 --date 2026-12-22 --he 19
+py -3.12 board.py --mode pair --port COM5
+py -3.12 board.py --mode hybrid --port COM5
+```
+
+On the historical HE19 example the pair should return −7.6815 CAD/MWh and OFFER. The three-model blend should return −3.2011 and OFFER. In 108 requests expect 3 passes, 0 bids and 105 offers for `pair`, or 4 passes, 3 bids and 101 offers for `hybrid`. Use `--cases path/to/hybrid_requests.json` to replay saved paper inputs. A host-only command verifies saved inputs against the integer Python implementation. Actual HDL comparisons require `verify.py` or a board.
+
+The PC trains the HMM and LSTM, scales the features, forms Gaussian likelihoods and conditional means, and selects a complete training history. The FPGA computes the following steps from scratch after a valid frame.
+
+1. Filter D−1 and D with a two-state Markov transition and likelihood update. A 15-step divider normalizes each posterior. Combine the conditional spreads with the filtered state probabilities.
+2. For each historical row, sum eight log-distance terms. Use Q11 features clipped to ±6 and a 1,024-entry ROM with a Q14 base and 8-bit step for linear interpolation. Keep seven labels in stable distance order, preferring older rows at ties. Sort them by signed value and take the median.
+3. Optionally evaluate the LSTM concurrently. Compare the sum of the model forecasts to the threshold multiplied by two or three. Equality gives PASS. The raw reply keeps the sum for precision.
+
+| Extended request field | Zero-based payload words |
+|---|---|
+| Original window, weights and threshold | 0–362 |
+| Mode, 0 for three models or 1 for LC + HMM | 363 |
+| Historical row count, 7 through 64 | 364 |
+| Last filtered high-state probability or −1 to reset | 365 |
+| Low-to-high and high-to-high probabilities | 366–367 |
+| Relative high-state likelihoods for D−1 and D | 368–369 |
+| Low and high state spread means | 370–371 |
+| Current eight normalized LC inputs | 372–379 |
+| Up to 64 rows, oldest first, eight inputs and one spread per row. Pad unused rows with zero | 380–955 |
+
+The 1,916-byte extended request starts with A7 5B and an 8-bit tag. Send 956 little-endian 16-bit words followed by CRC-8 covering 5B, tag and payload. The same ten-byte reply format serves all modes. Extended mode uses a signed integer score divided by 1,048,576 for the pair and 1,572,864 for three models. The `--filter` flag only applies to standalone LSTM. Probability units are 1/16,384 with strictly interior transitions. State means and historical spreads are signed Q4, ranging from −2,048 through 2,047.9375 CAD/MWh. Out-of-range rounded operands stop export. Do not clip realized P&L to that range.
+
+[RTL](rtl/hybrid_core.sv) needs at most 3,150 clocks for LC + HMM at 64 rows and 10,032 for all three models, about 0.117 and 0.372 ms at 27 MHz. Sending and receiving 1,926 bytes at nominal 115200 baud takes about 167.2 ms before USB and host overhead. The serial link dominates this configuration. The test has no evidence of an end-to-end speedup.
+
+## Original LSTM data path and request format
 
 1. Each request starts with fresh recurrent state. The PC supplies the seven daily feature rows and one trained model. A single MAC evaluates the input, forget, candidate and output gates for each hidden unit. All four new hidden values commit together.
 2. Signed 16-bit operands use 12 fractional bits. Input clipping happens after training-only standardization. The core forms signed 32-bit products and 40-bit sums. Each activation uses symmetry and a 512-entry positive table sampled at intervals of 1/64. The lookup index rounds to nearest with saturation at 511. The cell and hidden products round down by arithmetic shifts. The output is in normalized units multiplied by 2²⁴. Divide the raw integer by 524,288 for CAD/MWh.

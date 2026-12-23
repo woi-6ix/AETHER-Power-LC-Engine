@@ -17,6 +17,10 @@ The price extract covers September 24 through December 22, 2026. The forecast ex
 - The downloaded price files are the dated versions available at collection time. The reconstruction checks their creation times. For example, two October 21 hours were reissued after the October 22 decision. Affected October 23 features are therefore skipped. Actual historical receipt times and every earlier price revision are unavailable. For a forward test, archive raw bytes and timestamp first receipt.
 - The seven-day mean uses exactly D−2 through D−8 at the same hour. It never silently substitutes a different day. MAE in the report is calculated across the complete set of hourly observations, with each hour weighted equally.
 
+## Supplemental morning snapshot
+
+The [December 24 example](../examples/2026-12-24/forecast.csv) uses the frozen price and forecast extracts through December 22 plus [four prior DA prices](../examples/2026-12-24/morning_da.csv) and [two morning forecasts](../examples/2026-12-24/morning_grid.csv). The [source manifest](../examples/2026-12-24/morning_sources.csv) records the three original report hashes. [Collection times](../examples/2026-12-24/collection.json) describe the successful download. The [audit](../examples/2026-12-24/audit.json) records the later offline reconstruction. Both came after 09:00 Toronto on December 23. No target prices are included in the example, and no simulated profit is assigned to it.
+
 ## Optional refresh for a new research window
 
 Use recent, fully completed delivery dates in the public directory. The bundled replay needs no network refresh. This example uses relative dates to avoid depending on expired archive links. It stores a separate cache and analysis. Run in PowerShell from the project folder after the Windows setup.

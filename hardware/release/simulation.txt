@@ -1,9 +1,12 @@
+Prepared 155 vectors for each extended mode.
 Prepared 270 LSTM vectors and 3 complete UART examples.
 PASS: 1118 vectors matched Python integer scores and decisions
 hardware/tb.sv:50: $finish called at 149100000 (1ps)
 PASS LSTM: 270 signed results and actions, 10029 cycles from start to done
 hardware/sim/core_tb.sv:36: $finish called at 28063820000 (1ps)
-PASS UART divider 8: 3 replies, reset, bad stop, timeout, bad CRC and recovery
-hardware/sim/uart_tb.sv:82: $finish called at 2675130000 (1ps)
-PASS UART divider 234: 3 replies, reset, bad stop, timeout, bad CRC and recovery
-hardware/sim/uart_tb.sv:82: $finish called at 69713510000 (1ps)
+PASS LC + HMM 155, with LSTM 155, max clocks 3150 / 10032
+hardware/sim/hybrid_tb.sv:44: $finish called at 20912900000 (1ps)
+PASS UART divider 8: 6 replies, reset, bad stop, timeout, count, CRCs and recovery
+hardware/sim/uart_tb.sv:103: $finish called at 9627820000 (1ps)
+PASS UART divider 234: 6 replies, reset, bad stop, timeout, count, CRCs and recovery
+hardware/sim/uart_tb.sv:103: $finish called at 267096060000 (1ps)

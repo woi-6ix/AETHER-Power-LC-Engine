@@ -4,6 +4,7 @@ import argparse
 import random
 import subprocess
 from pathlib import Path
+from hardware_vectors import prepare_hybrid
 from board import golden_cases, packet, reply
 from chip import infer, RAW_PER_CAD, WORDS
 
@@ -14,6 +15,7 @@ def prepare():
     cases = golden_cases(ROOT / "results/requests.json")
     dest = ROOT / "build"
     dest.mkdir(exist_ok=True)
+    prepare_hybrid(ROOT)
     rng = random.Random(918)
     vectors = []
     for case in cases:
@@ -67,13 +69,15 @@ if __name__ == "__main__":
     prepare()
     if not args.vectors_only:
         core = ["hardware/rtl/lstm_core.sv"]
-        top = core + [
+        fusion = core + ["hardware/rtl/hybrid_core.sv"]
+        top = fusion + [
             "hardware/rtl/uart.sv",
             "hardware/rtl/aether_top.sv",
             "hardware/sim/uart_tb.sv",
         ]
         sim("tb", ["hardware/ridge_mac.sv", "hardware/tb.sv"])
         sim("core_tb", core + ["hardware/sim/core_tb.sv"])
+        sim("hybrid_tb", fusion + ["hardware/sim/hybrid_tb.sv"])
         sim("uart_tb", top)
         if args.full:
             sim("uart_tb", top, ["-Puart_tb.DIV=234"])

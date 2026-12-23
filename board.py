@@ -7,10 +7,12 @@ import struct
 import time
 from pathlib import Path
 
+import hybrid_chip as hw
 from chip import ACTIONS, RAW_PER_CAD, WORDS, infer
 
 ROOT = Path(__file__).resolve().parent
 SYNC = bytes.fromhex("a754")
+EXTENDED = bytes.fromhex("a75b")
 RESPONSE = SYNC[::-1]
 
 
@@ -24,6 +26,9 @@ def crc8(data):
 
 
 def packet(words, tag):
+    if len(words) == hw.TOTAL:
+        body = struct.pack(f"<B{hw.TOTAL}h", tag, *words)
+        return EXTENDED + body + bytes([crc8(EXTENDED[1:] + body)])
     body = struct.pack(f"<B{WORDS}h", tag, *words)
     return SYNC + body + bytes([crc8(body)])
 
@@ -41,12 +46,20 @@ def unpack(frame, tag):
     return int.from_bytes(frame[3:8], "little", signed=True), frame[8]
 
 
-def golden_cases(path):
+def golden_cases(path, mode="lstm"):
     cases = json.loads(Path(path).read_text(encoding="utf-8"))
     if not cases:
         raise ValueError("No cases")
     for case in cases:
-        if infer(case["words"]) != (case["raw"], case["code"]):
+        expected = case["raw"], case["code"]
+        if mode == "pair":
+            case["words"] = hw.pair_only(case["words"])
+            expected = case["pair_raw"], case["pair_code"]
+            case["raw"], case["code"] = expected
+        if mode not in ("lstm", "hybrid", "pair"):
+            raise ValueError("Unknown mode")
+        model = infer if mode == "lstm" else hw.hybrid_infer
+        if model(case["words"]) != expected:
             raise ValueError(f"Reference data mismatch for {case['date']} HE{case['he']}")
     return cases
 
@@ -64,9 +77,16 @@ def run(cases, port=None, filtered=False):
         counts = [0, 0, 0]
         for i, case in enumerate(cases):
             words = case["words"].copy()
-            if not filtered:
-                words[-1] = 0
-            expected = infer(words)
+            if len(words) == hw.TOTAL:
+                if filtered:
+                    raise ValueError("Sell veto applies to standalone LSTM only")
+                expected = hw.hybrid_infer(words)
+                scale = hw.PAIR_PER_CAD if words[363] else hw.PER_CAD
+            else:
+                if not filtered:
+                    words[-1] = 0
+                expected = infer(words)
+                scale = RAW_PER_CAD
             tag = i % 256
             payload = packet(words, tag)
             if device:
@@ -86,7 +106,7 @@ def run(cases, port=None, filtered=False):
             counts[result[1]] += 1
             if len(cases) <= 4:
                 print(
-                    f"{case['date']} HE{case['he']}  {result[0] / RAW_PER_CAD:+.4f} CAD/MWh  {ACTIONS[result[1]]}"
+                    f"{case['date']} HE{case['he']}  {result[0] / scale:+.4f} CAD/MWh  {ACTIONS[result[1]]}"
                 )
         label = "Board" if device else "Host only (no hardware)"
         print(
@@ -104,14 +124,23 @@ def run(cases, port=None, filtered=False):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--port", help="For example COM5 or /dev/ttyUSB1. Default is software only.")
-    p.add_argument("--cases", type=Path, default=ROOT / "results/requests.json")
+    p.add_argument("--cases", type=Path, help="Override the saved request file for this mode")
+    p.add_argument(
+        "--mode",
+        choices=["lstm", "pair", "hybrid"],
+        default="lstm",
+        help="pair = LC + HMM, hybrid = LSTM + LC + HMM",
+    )
     p.add_argument("--filter", action="store_true", help="Enable the experimental Q90 sell veto")
     p.add_argument("--date", help="Choose a single delivery date YYYY-MM-DD")
     p.add_argument("--he", type=int, choices=(17, 18, 19, 20))
     args = p.parse_args()
+    if args.filter and args.mode != "lstm":
+        p.error("--filter only works with --mode lstm")
+    default = "requests.json" if args.mode == "lstm" else "hybrid_requests.json"
     cases = [
         r
-        for r in golden_cases(args.cases)
+        for r in golden_cases(args.cases or ROOT / "results" / default, args.mode)
         if (not args.date or r["date"] == args.date) and (not args.he or r["he"] == args.he)
     ]
     if not cases:

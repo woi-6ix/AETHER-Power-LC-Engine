@@ -9,19 +9,40 @@ from engine import NAMES, load_data, panel, summarize, walk
 from experiment import augment, breakdown
 from fixed import stress_vectors, write_vectors
 from snapshot import write_csv
+from diagnostics import compare
+from hybrid_chip import CAP
 
 
 def run(data, out, days, threshold, cost):
     prices, grid = load_data(data)
     rows = panel(prices, grid)
     decisions, vectors, audit, weights = walk(rows, days, threshold, cost)
-    bundles, cases, stats = augment(rows, days, threshold, cost, decisions, audit)
+    bundles, cases, stats, hybrids, details, frames = augment(
+        rows, days, threshold, cost, decisions, audit
+    )
     periods, risks = breakdown(decisions, stats)
     summary = summarize(decisions)
     test = [r for r in decisions if r["model"] == "grid"]
     stress = list(stress_vectors())
     info = dict(
         lstm=risks,
+        hybrid=dict(
+            n_states=2,
+            k=hybrids[0]["k"],
+            max_days=CAP,
+            folds=len(hybrids),
+            hours=len(details),
+            action_changes=sum(
+                r["fixed_action"] != r["action"] for r in decisions if r["model"] == "hybrid"
+            ),
+            pair_action_changes=sum(
+                r["fixed_action"] != r["action"] for r in decisions if r["model"] == "lc_hmm"
+            ),
+            max_errors={
+                k: max(abs(d[k] - d["fixed_" + k]) for d in details)
+                for k in ("lc", "hmm", "p_high", "hybrid", "lc_hmm")
+            },
+        ),
         start=audit[0]["date"].isoformat(),
         end=audit[-1]["date"].isoformat(),
         days=days,
@@ -38,22 +59,35 @@ def run(data, out, days, threshold, cost):
         changed_actions=sum(r["fixed_action"] != r["action"] for r in test),
     )
     out.mkdir(parents=True, exist_ok=True)
+    comparisons, differences = compare(decisions)
     for filename, records in [
         ("decisions", decisions),
         ("summary", summary),
         ("cutoffs", audit),
         ("periods", periods),
         ("risk", stats),
+        ("signals", details),
+        ("comparisons", comparisons),
     ]:
         write_csv(out / (filename + ".csv"), records)
+    write_csv(
+        out / "deviations.csv",
+        differences,
+        ("date", "he", "model", "reference", "action", "reference_action", "spread", "net_delta"),
+    )
     for filename, obj in [
         ("weights", weights),
         ("experiment", info),
         ("lstm", bundles),
         ("requests", cases),
+        ("hybrid_models", hybrids),
+        ("hybrid_requests", frames),
     ]:
         (out / (filename + ".json")).write_text(
-            json.dumps(obj, indent=2 if filename != "requests" else None, allow_nan=False) + "\n",
+            json.dumps(
+                obj, indent=2 if not filename.endswith("requests") else None, allow_nan=False
+            )
+            + "\n",
             encoding="utf-8",
         )
     write_vectors(out / "vectors.txt", vectors + stress)
@@ -71,6 +105,9 @@ def run(data, out, days, threshold, cost):
         f"LSTM + filter fixed-point decision changes: {risks['all']['fixed_action_changes']}/{len(cases)}"
     )
     print(f"LSTM maximum score difference: {risks['all']['max_error']:.6f} CAD/MWh")
+    print(
+        f"Fixed LC + HMM / three-model action changes: {info['hybrid']['pair_action_changes']} / {info['hybrid']['action_changes']} across {len(cases)} hours"
+    )
     print("Research simulation. All orders assumed filled. No real transactions.")
     return info, summary, decisions
 

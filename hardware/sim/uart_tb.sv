@@ -6,6 +6,7 @@ module uart_tb #(parameter integer DIV=8);
     wire [5:0] led_n;
     localparam TIMEOUT=DIV*24;
     reg [7:0] packets [0:2225]; // 3 x (732-byte request + 10-byte response)
+    reg [7:0] extended_packets [0:5767]; // bad count then two request/reply pairs
     integer i,j,idx,launches=0;
     always #5 clk=~clk;
     aether_top #(.DIV(DIV),.TIMEOUT(TIMEOUT)) dut(.*);
@@ -39,11 +40,12 @@ module uart_tb #(parameter integer DIV=8);
         end
     endtask
     initial begin
-        repeat(DIV*34000+60000) @(posedge clk);
+        repeat(DIV*117000+100000) @(posedge clk);
         $fatal(1,"UART simulation timeout");
     end
     initial begin
         $readmemh("build/uart.hex",packets);
+        $readmemh("build/extended.hex",extended_packets);
         repeat(8) @(negedge clk);
         rst_n=1;
         repeat(12) @(negedge clk);
@@ -78,7 +80,26 @@ module uart_tb #(parameter integer DIV=8);
             if(led_n[5]!==1 || led_n[4:2]!==~(3'b001<<j) || launches!=j+1)
                 $fatal(1,"Status LED mismatch");
         end
-        $display("PASS UART divider %0d: 3 replies, reset, bad stop, timeout, bad CRC and recovery",DIV);
+        // A syntactically intact message with an invalid neighbor count.
+        for (i=0;i<1916;i=i+1) push(extended_packets[i]);
+        repeat(20) @(negedge clk);
+        if (led_n[5]!==0 || launches!=3) $fatal(1,"Invalid count accepted");
+        for (i=1916;i<3831;i=i+1) push(extended_packets[i]);
+        push(extended_packets[3831]^8'h40);
+        repeat(20) @(negedge clk);
+        if (led_n[5]!==0 || launches!=3) $fatal(1,"Extended CRC was accepted");
+        for (j=0;j<2;j=j+1) begin
+            idx=1916+j*1926;
+            for (i=0;i<1916;i=i+1) push(extended_packets[idx+i]);
+            for (i=1916;i<1926;i=i+1) check_byte(extended_packets[idx+i]);
+            repeat(2*DIV) @(negedge clk);
+            if (led_n[5]!==1 || launches!=4+j) $fatal(1,"Extended response failed");
+        end
+        // The next legacy frame must still work.
+        for(i=0;i<732;i=i+1) push(packets[i]);
+        for(i=732;i<742;i=i+1) check_byte(packets[i]);
+        if (launches!=6) $fatal(1,"Legacy mode failed after changing modes");
+        $display("PASS UART divider %0d: 6 replies, reset, bad stop, timeout, count, CRCs and recovery",DIV);
         $finish;
     end
 endmodule

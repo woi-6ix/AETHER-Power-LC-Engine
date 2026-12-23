@@ -2,3 +2,4 @@
 *.pdf binary
 *.hex text eol=lf
 *.sv text eol=lf
+*.csv -text whitespace=cr-at-eol

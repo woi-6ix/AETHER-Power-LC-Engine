@@ -99,17 +99,15 @@ def physical(body):
         row = dict(he=h)
         for name, path in paths.items():
             row[name] = number(
-                one(
-                    (n for n in body.findall(path) if n.findtext("DeliveryHour") == str(h)), name
-                ),
+                one((n for n in body.findall(path) if n.findtext("DeliveryHour") == str(h)), name),
                 "EnergyMW",
             )
         yield row
 
 
-def write_csv(file, rows):
+def write_csv(file, rows, columns=None):
     with file.open("w", encoding="utf-8", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+        writer = csv.DictWriter(f, fieldnames=columns or list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
 
@@ -121,9 +119,7 @@ def build(cache, out, start, end):
         da_at, body = document(cache / f"PUB_{DA}_{day:%Y%m%d}.xml", DA, day, reports)
         da = day_ahead(body)
         for hour in HOURS:
-            rt_at, body = document(
-                cache / f"PUB_{RT}_{day:%Y%m%d}{hour:02d}.xml", RT, day, reports
-            )
+            rt_at, body = document(cache / f"PUB_{RT}_{day:%Y%m%d}{hour:02d}.xml", RT, day, reports)
             prices.append(
                 dict(
                     date=day,

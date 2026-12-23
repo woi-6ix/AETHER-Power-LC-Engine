@@ -1,4 +1,4 @@
-"""Regenerate the offline companion for the frozen 27-day experiment."""
+"""Create an offline report for the 27-day experiment and four earlier stress days."""
 
 import csv
 import json
@@ -6,45 +6,69 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-baseline = json.loads((ROOT / "results" / "experiment.json").read_text(encoding="utf-8"))
+RESULTS = ROOT / "results"
+
+
+def read(path):
+    with path.open(encoding="utf-8", newline="") as stream:
+        return list(csv.DictReader(stream))
+
+
+def merged(table):
+    return read(RESULTS / ("early_" + table + ".csv")) + read(RESULTS / (table + ".csv"))
+
+
+baseline = json.loads((RESULTS / "experiment.json").read_text(encoding="utf-8"))
 if (
     baseline["start"],
     baseline["end"],
     baseline["threshold"],
     baseline["days"],
-    baseline["changed_actions"],
-) != ("2026-11-26", "2026-12-22", 2, 27, 0):
-    raise SystemExit(
-        "This report describes the original snapshot. Run the default experiment first."
-    )
+    baseline["cost"],
+) != ("2026-11-26", "2026-12-22", 2, 27, 1):
+    raise SystemExit("Run the frozen replay and sensitivity.py first.")
+
 lookup = {}
-with (ROOT / "results" / "decisions.csv").open(encoding="utf-8") as f:
-    for r in csv.DictReader(f):
-        d, h = r["date"], int(r["he"])
-        row = lookup.setdefault(
-            (d, h),
-            dict(
-                d=d,
-                h=h,
-                da=float(r["da"]),
-                rt=float(r["rt"]),
-                s=float(r["spread"]),
-                flag=int(r["rt_flag_mask"]),
-                m={},
-            ),
-        )
-        row["m"][r["model"]] = [
-            float(r["forecast"]) if r["forecast"] else None,
-            int(r["position_mw"]),
-        ]
-with (ROOT / "results/risk.csv").open(encoding="utf-8") as f:
-    for r in csv.DictReader(f):
-        row = lookup[r["date"], int(r["he"])]
-        row["q"] = float(r["q90"])
-        row["v"] = int(r["clipped_sale"])
+for r in merged("decisions"):
+    d, h = r["date"], int(r["he"])
+    row = lookup.setdefault(
+        (d, h),
+        dict(
+            d=d,
+            h=h,
+            da=float(r["da"]),
+            rt=float(r["rt"]),
+            s=float(r["spread"]),
+            flag=int(r["rt_flag_mask"]),
+            m={},
+        ),
+    )
+    row["m"][r["model"]] = [float(r["forecast"]) if r["forecast"] else None, int(r["position_mw"])]
+
+for r in merged("risk"):
+    row = lookup[r["date"], int(r["he"])]
+    row["q"] = float(r["q90"])
+    row["v"] = int(r["clipped_sale"])
+
+for r in merged("signals"):
+    row = lookup[r["date"], int(r["he"])]
+    row.update(
+        pos=int(r["positive"]),
+        neg=int(r["negative"]),
+        high=float(r["p_high"]),
+        neighbors=r["neighbors"].split("|"),
+        n=int(r["n_days"]),
+        lowMean=float(r["low_mean"]),
+        highMean=float(r["high_mean"]),
+    )
 rows = [lookup[k] for k in sorted(lookup)]
-if len(rows) != 108 or any(len(r["m"]) != 14 for r in rows):
-    raise SystemExit("Unexpected table dimensions")
+expected = {r["model"] for r in read(RESULTS / "summary.csv")}
+if (
+    len(rows) != 124
+    or len(expected) != 25
+    or any(set(r["m"]) != expected or "high" not in r or "q" not in r for r in rows)
+):
+    raise SystemExit("Unexpected replay dimensions")
 data = json.dumps(rows, separators=(",", ":"), allow_nan=False).replace("<", "\\u003c")
 resources = json.loads((ROOT / "hardware/release/route.json").read_text(encoding="utf-8"))
 metrics = {

@@ -19,9 +19,15 @@ main{padding:25px 0 35px}
 .panel{background:white;border:1px solid var(--line);border-radius:12px;margin:0 0 19px;padding:24px 26px}
 h2{font-size:23px;line-height:1.22;letter-spacing:-.65px}h3{font-size:18px;letter-spacing:-.4px}
 .eyebrow,.caption,.note,small{color:var(--muted)}.note,small{font-size:13px}.lead{margin:7px 0 17px;color:var(--muted);font-size:15px}
+.signals{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:19px 0;padding:17px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.signals div{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}
+.signals b{font-size:23px;color:var(--ink);letter-spacing:-.6px}
+summary{color:var(--teal);cursor:pointer;font-size:14px;font-weight:600}
+#chipread{white-space:pre-wrap}
+@media(max-width:680px){.signals{grid-template-columns:1fr;gap:12px}.signals div{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px}.signals div span:last-child{grid-column:1/-1}.signals b{font-size:17px}.signals .caption{font-size:11px}}
 .title .eyebrow{color:var(--teal);margin-bottom:6px}
 .setup{padding:0 0 20px;align-items:flex-end}.setup>div{flex:1;min-width:220px}.setup .tune{display:grid;gap:9px;grid-template-columns:1fr auto;align-items:center}
-label{font-size:13px;font-weight:600}select{display:block;padding:10px 35px 10px 12px;width:100%;font:inherit;color:var(--ink);background:#f7faf8;border:1px solid #bdcfc7;border-radius:6px;margin-top:6px}
+label{font-size:13px;font-weight:600}select{display:block;padding:10px 35px 10px 12px;width:100%;min-width:0;font:inherit;color:var(--ink);background:#f7faf8;border:1px solid #bdcfc7;border-radius:6px;margin-top:6px}
 input[type=range]{margin:0;height:26px;width:100%;accent-color:#007569}output{font:700 15px var(--mono);color:#00665b}
 button,select,input[type=range]{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #1d669f;outline-offset:3px}
 .reset{font:600 13px 'Segoe UI',Arial;color:var(--teal);background:none;border:1px solid var(--line);padding:7px 11px;border-radius:5px}
@@ -67,16 +73,16 @@ header{padding-top:17px}.mark{font-size:16px}.top{margin-bottom:18px}.top .eyebr
 </style></head>
 <body>
 <header><div class="wrap">
-<div class="top"><div class="mark"><svg width="33" height="30" viewBox="0 0 36 32" aria-hidden="true"><path fill="none" stroke="#9cf3c0" stroke-width="3" d="M2 27L17 4L33 27H25L17 15L10 27ZM8 21H29"/></svg>AETHER</div><span class="eyebrow">AION Quant Labs &nbsp; / &nbsp; Toronto virtual zone</span><span class="chip">Research replay &nbsp; v0.2</span></div>
+<div class="top"><div class="mark"><svg width="33" height="30" viewBox="0 0 36 32" aria-hidden="true"><path fill="none" stroke="#9cf3c0" stroke-width="3" d="M2 27L17 4L33 27H25L17 15L10 27ZM8 21H29"/></svg>AETHER</div><span class="eyebrow">AION Quant Labs &nbsp; / &nbsp; Toronto virtual zone</span><span class="chip">Research replay &nbsp; v0.3</span></div>
 <h1>Power Trading LSTM Engine</h1>
-<p>In each 9 a.m. Toronto replay, AETHER uses seven days of price and grid features to forecast tomorrow’s evening electricity spreads. Compare the model with selling every hour.</p>
+<p>How well did seven similar evenings and a two-state grid model predict Toronto’s real-time price minus its day-ahead price?</p>
 </div></header>
 <main>
 <noscript>Open this offline report in a browser with JavaScript enabled. The complete data tables are also in the project archive.</noscript>
 <section class="panel">
 <div class="between"><div class="title"><div class="eyebrow" id="dates"></div><h2>Compare the trading rules</h2></div><button class="reset" id="reset">Reset assumptions</button></div>
-<p class="lead">Assume a 1 MW order clears in full for one hour. The LSTM buys above <nobr>+$2/MWh</nobr>, sells below <nobr>−$2/MWh</nobr> and passes otherwise. The optional filter skips sales when the estimated 90th percentile exceeds +$25/MWh. All amounts are CAD.</p>
-<div class="setup"><div class="period"><label for="period">Evaluation window</label><select id="period"><option value="all">All 27 days</option><option value="original">Original 21 days</option><option value="extension">Last 6 days</option></select></div><div><label for="models">Forecast model</label><select id="models"></select></div>
+<p class="lead">The default forecast averages Lorentzian Classification (LC) and the hidden Markov model (HMM). AETHER buys above <nobr>+$2/MWh</nobr> and sells below <nobr>−$2/MWh</nobr>. Each trade assumes 1 MW cleared for one hour. All amounts are CAD.</p>
+<div class="setup"><div class="period"><label for="period">Evaluation window</label><select id="period"><option value="all">Main replay · 27 days</option><option value="original">Original 21 days</option><option value="extension">Last 6 days</option><option value="long">Extended · 31 days</option><option value="early">Earlier 4 days</option></select></div><div><label for="models">Forecast model</label><select id="models"></select></div>
 <div class="tune"><label for="cost">Assumed cost per traded MWh</label><output id="price" for="cost"></output><input type="range" id="cost" min="0" max="5" step="0.25" value="1"><span class="note">$0 – $5</span></div></div>
 <div class="stats" aria-live="polite">
 <div class="stat"><span class="caption">Mean absolute error</span><b id="mae"></b><small id="compare"></small></div>
@@ -88,29 +94,31 @@ header{padding-top:17px}.mark{font-size:16px}.top{margin-bottom:18px}.top .eyebr
 <div id="trend"></div><div class="note" id="periodNote"></div></div>
 </section>
 <section class="panel">
-<div class="title"><div class="eyebrow">01 &nbsp; / &nbsp; Hourly replay</div><h2>What happened at delivery?</h2></div>
+<div class="title"><div class="eyebrow">Hourly replay</div><h2>What drove the decision?</h2></div>
 <p class="lead">Choose a cell to inspect one hour. Each cell shows the actual spread, rounded to the nearest dollar per MWh. The decision used only information available before the auction.</p>
 <div class="between"><div class="legend">Selling paid <i class="swatch"></i> Buying paid <span>· before costs</span></div><small>Hour ending (HE) in fixed EST &nbsp; · &nbsp; * IESO price flag</small></div>
 <div class="scroll" id="mapScroll"><div class="map" id="map"></div></div>
 <div class="detail" id="detail" aria-live="polite"></div>
-<p id="reason"></p><div id="chipread"></div>
+<p id="reason"></p>
+<div class="signals" id="signals"></div>
+<details><summary>Inspect the seven neighbors and fixed-point scores</summary><div id="chipread"></div></details>
 </section>
 <section class="panel">
-<div class="title"><div class="eyebrow">02 &nbsp; / &nbsp; Same delivery hours</div><h2>How do the models compare?</h2></div>
-<p class="lead">The LSTM needs seven consecutive feature days. “Grid trees · LSTM rows” uses exactly the same training endpoints. The other grid and matched price baselines can use a longer history.</p>
+<div class="title"><div class="eyebrow">Same delivery hours</div><h2>How do the models compare?</h2></div>
+<p class="lead">LC and Euclidean nearest neighbors use the same dates and eight features. The hourly mean and median use the entire matched history. The LSTM needs seven consecutive feature days.</p>
 <small class="onlymobile">Swipe across the table for P&amp;L and drawdown.</small><div class="scroll pane"><table><thead><tr><th>Model or rule</th><th>MAE $/MWh</th><th>Buys</th><th>Sells</th><th>Passes</th><th>Net P&amp;L</th><th>Max drawdown</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p class="note">Lower mean absolute error (MAE) means closer forecasts. Drawdown is the largest drop from a previous peak in cumulative end-of-day P&amp;L, including a starting balance of zero. Always-buy and always-sell rules make no price forecast.</p>
 </section>
-<section class="panel method"><div><span class="caption">03 &nbsp; / &nbsp; Model audit</span><h3>What the model knew</h3><p>The daily replay uses the day-ahead price for the day preceding delivery, earlier spreads and calendar information. The most recent evening outcome is from two days before delivery. Grid forecasts come from saved morning reports available by 7:30 a.m. EST the day before delivery.</p><p>The spread equals the average of 12 five-minute real-time prices minus the hourly day-ahead price. A virtual bid earns that spread. A virtual offer earns its negative.</p></div>
-<div><span class="caption">04 &nbsp; / &nbsp; Tang Nano 9K</span><h3>What fits on the FPGA?</h3><p>One multiplier handles all four LSTM gates. The routed design met the 27 MHz clock target. The simulated core took 10,029 cycles per window, about 0.37 ms at that clock. Serial transfer takes about 64 ms before USB overhead.</p><div class="fit" id="resources"></div><p>The fixed-point and floating-point models made the same 108 decisions. Hardware testing is pending. <a href="https://dl.sipeed.com/TANG/Nano%209K/2_Schematic/">Sipeed schematics</a></p></div></section>
-<footer><p><b>Research limits.</b> The 27 evaluation days cover one short period. An order is assumed to clear at the published price. The cost slider holds the decision rule fixed and does not represent the IESO fee schedule. Uplift, partial clears, collateral and price impact are not modelled separately. Public report values can differ from final settlement statements. No orders were sent.</p>
+<section class="panel method"><div><span class="caption">Model audit</span><h3>What the model knew</h3><p>Each fit uses only information available by 9 a.m. Toronto time on the day before delivery. LC takes the median spread among seven similar observations for the same hour. The HMM estimates two levels of grid pressure from residual demand plus unavailable nuclear capacity. The most recent evening outcome is from two days before delivery. Grid forecasts come from saved morning reports available by 7:30 a.m. EST the day before delivery.</p><p>The spread equals the average of 12 five-minute real-time prices minus the hourly day-ahead price. A virtual bid earns that spread. A virtual offer earns its negative.</p></div>
+<div><span class="caption">Tang Nano 9K</span><h3>What fits on the FPGA?</h3><p>The combined design met its 27 MHz target. LC + HMM took up to 3,150 clocks in simulation, or 10,032 with LSTM. Each extended serial exchange takes about 167 ms before USB overhead.</p><div class="fit" id="resources"></div><p>Both fixed-point blends matched their floating-point actions for all 108 main hours. Physical testing is pending. <a href="https://dl.sipeed.com/TANG/Nano%209K/2_Schematic/">Sipeed schematics</a></p></div></section>
+<footer><p><b>Research limits.</b> All windows cover the same short season. The earlier four days test sensitivity to the start date. No window is a prospective test. An order is assumed to clear at the published price. The cost slider holds the decision rule fixed and does not represent the IESO fee schedule. Uplift, partial clears, collateral and price impact are not modelled separately. Public report values can differ from final settlement statements. No orders were sent.</p>
 <p><b>Sources.</b> IESO <a href="https://reports-public.ieso.ca/public/DAHourlyZonal/">day-ahead virtual zone prices</a>, <a href="https://reports-public.ieso.ca/public/RealtimeZonalEnergyPrices/">real-time virtual zone prices</a>, <a href="https://reports-public.ieso.ca/public/Adequacy3/">adequacy forecasts</a> and <a href="https://www.ieso.ca/-/media/Files/IESO/Document-Library/training/Introduction-to-Virtual-Trading.pdf">virtual trading guide</a>. This independent research project has no affiliation with the IESO.</p>
 <p>Copyright © 2004-2026 Independent Electricity System Operator, all rights reserved. This information is subject to the Terms of Use set out in the IESO’s website (<a href="https://www.ieso.ca/terms-of-use">www.ieso.ca</a>).</p>
 </footer></main>
 <script>
 const full=__SNAPSHOT__, fit=__FIT__;
 let D,days,selected;
-const names = {lstm:'LSTM · floating point',fixed_lstm:'LSTM · fixed point',guard:'LSTM · sell filter',chip:'Fixed LSTM · sell filter',aligned:'Grid trees · LSTM rows',ptree:'Boosted trees · prices',trees:'Boosted trees · prices + grid',price:'Ridge · prices',grid:'Ridge · prices + grid',long:'Ridge · longer price history',mean7:'Seven-day mean',zero:'Zero spread',offer:'Always sell day-ahead',bid:'Always buy day-ahead'};
+const names = {lc_hmm:'LC + HMM',hybrid:'LSTM + LC + HMM',lc:'Lorentzian classifier',hmm:'Grid HMM',lstm_lc:'LSTM + LC',lstm_hmm:'LSTM + HMM',fixed_lc_hmm:'Fixed LC + HMM',fixed_hybrid:'Fixed LSTM + LC + HMM',euclidean:'Euclidean kNN',hour_mean:'Matched hourly mean',hour_median:'Matched hourly median',lstm:'LSTM · floating point',fixed_lstm:'LSTM · fixed point',guard:'LSTM · sell filter',chip:'Fixed LSTM · sell filter',aligned:'Grid trees · LSTM rows',ptree:'Boosted trees · prices',trees:'Boosted trees · prices + grid',price:'Ridge · prices',grid:'Ridge · prices + grid',long:'Ridge · longer price history',mean7:'Seven-day mean',zero:'Zero spread',offer:'Always sell day-ahead',bid:'Always buy day-ahead'};
 const ids=Object.keys(names), $=id=>document.getElementById(id), models=$('models'), cost=$('cost');
 const dateLabel=(d)=>new Date(d+'T12:00:00Z').toLocaleDateString('en-CA',{timeZone:'UTC',month:'short',day:'numeric'}).replace('.','');
 const fmt=(n,sign=false)=> (n<-0.00001?'−':sign&&n>0.00001?'+':'')+'$'+Math.abs(n).toFixed(2);
@@ -118,9 +126,10 @@ const sum=a=>a.reduce((prev,v)=>prev+v,0);
 const css=v=>v<0?'negative':v>0?'positive':'';
 const period=$('period');
 function updatePeriod(){
-  D=full.filter(r=>period.value==='all'||(period.value==='extension'?r.d>'2026-12-16':r.d<='2026-12-16'));
+  D=full.filter(r=>({long:true,early:r.d<'2026-11-26',all:r.d>='2026-11-26',original:r.d>='2026-11-26'&&r.d<='2026-12-16',extension:r.d>'2026-12-16'})[period.value]);
   days=[...new Set(D.map(r=>r.d))];
   selected=D.findIndex(r=>r.d===(period.value==='extension'?'2026-12-22':'2026-12-15')&&r.h===19);
+  if(selected<0)selected=D.reduce((a,r,i)=>Math.abs(r.s)>Math.abs(D[a].s)?i:a,0);
   $('dates').textContent=dateLabel(days[0])+' – '+dateLabel(days.at(-1))+' 2026  /  '+days.length+' days  /  '+D.length+' hours';
   $('map').innerHTML='';
   $('map').style.setProperty('--nc',days.length);
@@ -148,7 +157,7 @@ function heat(){
   const map=$('map');
   const span=(t,cl='')=>{const x=document.createElement('span');x.textContent=t;x.className=cl;map.appendChild(x)};
   span('EST','rowlabel');
-  for(const d of days)span(d.endsWith('01')?'Dec 1':String(+d.slice(-2)));
+  for(const d of days)span(d.endsWith('01')?'Dec':String(+d.slice(-2)));
   for(const h of [17,18,19,20]){
     span('HE '+h,'rowlabel');
     D.forEach((r,i)=>{
@@ -174,8 +183,15 @@ function detail(){
   if(!side)fields[0][1]='Pass';
   $('detail').innerHTML=fields.map(([k,v],i)=>'<div><span class="caption">'+k+'</span><b class="'+(i===5?css(net):'')+'">'+v+'</b></div>').join('');
   const vetoed=(models.value==='guard'||models.value==='chip')&&side===0&&pred<-2&&r.q>25;
-  $('chipread').textContent='LSTM for this hour  •  Float '+fmt(r.m.lstm[0],true)+'  /  Fixed '+fmt(r.m.fixed_lstm[0],true)+'  /  Q90 '+fmt(r.q,true)+' per MWh  /  Sell filter '+(r.v?'skipped a sale':'left the decision unchanged');
-  const thought=vetoed?'The sell filter skipped this hour. The forecast upper bound was '+fmt(r.q,true)+'/MWh.':side===0?'The forecast was within the $2 band, so the model passed.':side<0?'For a sale, gross P&L equals the day-ahead price minus real-time for 1 MWh.':'For a purchase, gross P&L equals real-time minus the day-ahead price for 1 MWh.';
+  const card=(heading,value,line)=>'<div><span class="caption">'+heading+'</span><b>'+value+'</b><span>'+line+'</span></div>';
+  const prob=(r.high*100).toFixed(1)+'%';
+  $('signals').innerHTML=card('LC · 7 neighbors',fmt(r.m.lc[0],true),r.pos+' positive, '+r.neg+' negative, '+(7-r.neg-r.pos)+' flat spreads')+
+    card('HMM · '+r.n+' days',fmt(r.m.hmm[0],true),prob+' probability of higher grid pressure')+
+    card('LSTM · 7 steps',fmt(r.m.lstm[0],true),'Seven consecutive days of inputs for this hour');
+  $('chipread').textContent='Nearest first · '+r.neighbors.map(dateLabel).join(' / ')+'\nHMM means for lower and higher pressure · '+fmt(r.lowMean,true)+' / '+fmt(r.highMean,true)+' per MWh. A higher-pressure state does not necessarily imply a positive spread.'+
+  '\nFixed-point LC + HMM · '+fmt(r.m.fixed_lc_hmm[0],true)+'    |    With LSTM · '+fmt(r.m.fixed_hybrid[0],true)+
+  '\nLSTM only · '+fmt(r.m.fixed_lstm[0],true)+' fixed   |   Q90 · '+fmt(r.q,true)+'    |    Optional filter '+(r.v?'skipped a sale.':'left the decision unchanged.');
+  const thought=models.value==='zero'?'The zero-spread benchmark always passes.':vetoed?'The sell filter skipped this hour. The forecast upper bound was '+fmt(r.q,true)+'/MWh.':side===0?'The forecast was within the $2 band, so the model passed.':side<0?'For a sale, gross P&L equals the day-ahead price minus real-time for 1 MWh.':'For a purchase, gross P&L equals real-time minus the day-ahead price for 1 MWh.';
   $('reason').textContent=thought+' '+(side?'The assumed cost was '+fmt(c)+' for this hour. ':'')+(r.flag?'This hour includes a flagged real-time price, retained as published.':'');
 }
 function chart(a,o){
@@ -201,7 +217,7 @@ function chart(a,o){
     s+='<text text-anchor="'+(j===k?'end':j?'middle':'start')+'" x="'+(j===0?l:x(i+1))+'" y="'+(h-5)+'">'+dateLabel(days[i])+'</text>';
   }
   $('trend').innerHTML=s+'</svg>';
-  $('periodNote').textContent=days.length===27?'The shaded area marks the six added days. Select “Last 6 days” to compare results starting from zero.':'Each curve starts at zero. Every point after the start includes all four hours for that day.';
+  $('periodNote').textContent=days.length===31?'November 22–25 adds the four earliest eligible days. The overlapping 108 forecasts are unchanged.':days.length===27?'The shaded area marks the six added days. Select “Last 6 days” to compare results starting from zero.':'Each curve starts at zero. Every point after the start includes all four hours for that day.';
 }
 function render(){
   const c=+cost.value,k=models.value,s=Object.fromEntries(ids.map(id=>[id,stats(id,c)])),a=s[k],o=s.offer;
@@ -216,8 +232,10 @@ function render(){
   $('edge').textContent=fmt(a.net-o.net,true);
   $('edge').className=css(a.net-o.net);
   $('draw').textContent='Max drawdown '+fmt(a.dd);
-  const delta=a.gross-o.gross, saved=c*(o.n-a.n), skips=D.length-a.n;
-  $('insight').textContent='Before costs, the model '+(delta<0?'trailed':'led')+' the always-sell rule by '+fmt(Math.abs(delta))+'. Skipping '+skips+' hours saved '+fmt(saved)+' in assumed costs.';
+  const saved=c*(o.n-a.n), skips=D.length-a.n;
+  const different=D.filter(r=>r.m[k][1]!==-1).length;
+  const difference=a.net-s.lstm.net;
+  $('insight').textContent=(different===0?'Every decision matched always selling.':different+' of '+D.length+' decisions differed from always selling. ')+(k==='lstm'?'':(' Net difference versus the original LSTM was '+fmt(difference,true)+'.'))+(skips&&c?' Passing saved '+fmt(saved)+' in assumed costs.':'');
   chart(a,o);
   $('rows').innerHTML=ids.map(id=>{
     const a=s[id];
@@ -228,7 +246,7 @@ function render(){
 function showFocus(){const sc=$('mapScroll');const b=$('cell'+selected);sc.scrollLeft+=b.getBoundingClientRect().left-sc.getBoundingClientRect().left-sc.clientWidth/2+b.clientWidth/2}
 models.addEventListener('change',render);cost.addEventListener('input',render);
 period.onchange=updatePeriod;
-$('reset').onclick=()=>{cost.value=1;models.value='lstm';period.value='all';updatePeriod()};
+$('reset').onclick=()=>{cost.value=1;models.value='lc_hmm';period.value='all';updatePeriod()};
 window.addEventListener('resize',render);
 updatePeriod();
 </script></body></html>

@@ -33,7 +33,7 @@ def read_url(url):
     with _lock:
         time.sleep(max(0, _last_request + 0.45 - time.monotonic()))
         _last_request = time.monotonic()
-    req = Request(url, headers={"User-Agent": "AETHER/0.2 academic-power-market-research"})
+    req = Request(url, headers={"User-Agent": "AETHER/0.3 academic-power-market-research"})
     with urlopen(req, timeout=28) as response:
         return response.read()
 

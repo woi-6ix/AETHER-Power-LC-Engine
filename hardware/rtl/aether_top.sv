@@ -26,7 +26,9 @@ module aether_top #(parameter integer DIV=234, TIMEOUT=13500000)(
     reg [2:0] state;
     reg [23:0] idle_ticks;
     reg [7:0] tag, crc, lo_byte;
-    reg [8:0] addr;
+    reg [9:0] addr;
+    reg extended;
+    wire invalid;
     reg fault, have_result;
     reg [3:0] count;
     reg [47:0] reply;
@@ -38,16 +40,17 @@ module aether_top #(parameter integer DIV=234, TIMEOUT=13500000)(
     wire [7:0] tx_byte = count==0 ? 8'h54 : count==1 ? 8'ha7 :
         count==2 ? tag : count==9 ? crc : reply[7:0];
     wire wr = ready && state==HI;
-    wire start = state==CHECK && ready && received==crc;
+    wire start = state==CHECK && ready && received==crc && !invalid;
     uart_rx #(.DIV(DIV)) rx0(clk, rst, uart_rx_pin, ready, bad, received);
     uart_tx #(.DIV(DIV)) tx0(clk, rst, send, tx_byte, busy, uart_tx_pin);
-    lstm_core core(clk, rst, wr, start, addr, {received,lo_byte}, done, score, action);
+    hybrid_core core(clk, rst, wr, start, extended, addr, {received,lo_byte}, done, score, action, invalid);
     assign led_n = ~{fault, have_result && action==2, have_result && action==1,
                      have_result && action==0, state!=SYNC_A || busy, beat[24]};
 
     always @(posedge clk) begin
         if (rst) begin
             state <= SYNC_A;
+            extended <= 0;
             fault <= 0;
             have_result <= 0;
             idle_ticks <= 0;
@@ -78,11 +81,14 @@ module aether_top #(parameter integer DIV=234, TIMEOUT=13500000)(
                     state <= SYNC_B;
                     have_result <= 0;
                 end
-                SYNC_B: state <= received==8'h54 ? TAG :
-                                 received==8'ha7 ? SYNC_B : SYNC_A;
+                SYNC_B: begin
+                    extended <= received==8'h5b;
+                    state <= (received==8'h54 || received==8'h5b) ? TAG :
+                             received==8'ha7 ? SYNC_B : SYNC_A;
+                end
                 TAG: begin
                     tag <= received;
-                    crc <= crc8(0,received);
+                    crc <= crc8(extended ? crc8(0,8'h5b) : 0,received);
                     addr <= 0;
                     state <= LO;
                 end
@@ -93,12 +99,12 @@ module aether_top #(parameter integer DIV=234, TIMEOUT=13500000)(
                 end
                 HI: begin
                     crc <= crc8(crc,received);
-                    state <= addr==363 ? CHECK : LO;
+                    state <= addr==(extended ? 955 : 363) ? CHECK : LO;
                     addr <= addr+1'b1;
                 end
                 CHECK: begin
-                    fault <= received!=crc;
-                    state <= received==crc ? RUN : SYNC_A;
+                    fault <= !start;
+                    state <= start ? RUN : SYNC_A;
                 end
                 default: state <= SYNC_A;
             endcase

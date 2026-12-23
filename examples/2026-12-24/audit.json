@@ -1,0 +1,17 @@
+{
+  "version": "0.3",
+  "threshold": 2.0,
+  "mode": "archived replay",
+  "forecast_sha256": "fd1280f8aa62f83f72ac5fc790e282c536827362e7d547fb445730ee747ce118",
+  "recorded_utc": "2026-12-23T19:55:25.666534+00:00",
+  "cutoff_utc": "2026-12-23T14:00:00+00:00",
+  "morning_sha256": {
+    "morning_grid.csv": "a7469ca31f541006149122c3cdcfb28b7082348994c68f6573358d375f86715d",
+    "morning_da.csv": "d183e17e01b570ffa4b72b3456c7debd8e47dc467ff4778208f0181b0afefe36",
+    "morning_sources.csv": "1f3b683832a67a23c93db51ea85e39b1a14c1b1c617e1e3297f107913daf9aa3"
+  },
+  "input_sha256": {
+    "toronto.csv": "e458dfe690125cf58d6fbdd9fe9190614640d9cf4088bad69dc5f3a409de9232",
+    "ontario.csv": "72fd52adfb1d8dd37974d4d64577d809367f373be86252bbf682c296292ccad5"
+  }
+}
