@@ -1,0 +1,30 @@
+test_constraints_and_fit (test_aether.BoardTests.test_constraints_and_fit) ... ok
+test_filtered_and_plain_match_rtl_reference (test_aether.BoardTests.test_filtered_and_plain_match_rtl_reference) ... ok
+test_fixed_range_and_gates (test_aether.BoardTests.test_fixed_range_and_gates) ... ok
+test_rom (test_aether.BoardTests.test_rom) ... ok
+test_roundtrip_and_refusals (test_aether.BoardTests.test_roundtrip_and_refusals) ... ok
+test_asof_inputs (test_aether.TimeTests.test_asof_inputs) ... ok
+test_gap_stays_a_gap (test_aether.TimeTests.test_gap_stays_a_gap) ... ok
+test_missing_morning_rejected (test_aether.TimeTests.test_missing_morning_rejected) ... ok
+test_no_target_data_needed (test_aether.TimeTests.test_no_target_data_needed) ... ok
+test_score_saved_actions (test_aether.TimeTests.test_score_saved_actions) ... ok
+test_size (test_aether.TimeTests.test_size) ... ok
+test_unavailable_labels (test_aether.TimeTests.test_unavailable_labels) ... ok
+test_range_checks (test_market.FixedPointTests.test_range_checks) ... ok
+test_signed_accumulation (test_market.FixedPointTests.test_signed_accumulation) ... ok
+test_threshold (test_market.FixedPointTests.test_threshold) ... ok
+test_broken_interval_sets_rejected (test_market.MarketDataTests.test_broken_interval_sets_rejected) ... ok
+test_correction_is_excluded_until_available (test_market.MarketDataTests.test_correction_is_excluded_until_available) ... ok
+test_daily_training_split (test_market.MarketDataTests.test_daily_training_split) ... ok
+test_forecast_after_cutoff_is_ineligible (test_market.MarketDataTests.test_forecast_after_cutoff_is_ineligible) ... ok
+test_forecast_selection_skips_late_issue (test_market.MarketDataTests.test_forecast_selection_skips_late_issue) ... ok
+test_known_price_hour (test_market.MarketDataTests.test_known_price_hour) ... ok
+test_mutating_unavailable_prices_leaves_features_unchanged (test_market.MarketDataTests.test_mutating_unavailable_prices_leaves_features_unchanged) ... ok
+test_report_clock (test_market.MarketDataTests.test_report_clock) ... ok
+test_snapshot (test_market.MarketDataTests.test_snapshot) ... ok
+test_trading_sides_and_friction (test_market.MarketDataTests.test_trading_sides_and_friction) ... ok
+
+----------------------------------------------------------------------
+Ran 25 tests in 2.334s
+
+OK

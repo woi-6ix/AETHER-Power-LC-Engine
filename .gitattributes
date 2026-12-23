@@ -1,0 +1,4 @@
+*.fs -text
+*.pdf binary
+*.hex text eol=lf
+*.sv text eol=lf

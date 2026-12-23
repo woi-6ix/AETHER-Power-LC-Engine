@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AETHER • Power Trading LSTM Engine</title>
+<style>
+:root{--bg:#f6f6ef;--card:#fff;--ink:#132e37;--muted:#51646a;--line:#d7dfda;--teal:#007569;--mint:#aff2cc;--orange:#bd4923;--mono:Consolas,'Liberation Mono',monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:16px/1.5 'Segoe UI',Arial,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+main,.wrap{width:min(1080px,92%);margin:auto}header{background:#102e36;color:white;padding:23px 0 32px}
+.top,.between,.legend,.setup,.tune,.mark{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.top{border-bottom:1px solid #ffffff2b;padding-bottom:17px;margin-bottom:28px}
+.mark{font-weight:800;font-size:18px;letter-spacing:3.5px;gap:12px}
+.eyebrow,.caption,.chip{font:600 11px/1.5 var(--mono);letter-spacing:1.2px;text-transform:uppercase}
+header .eyebrow{color:#bdd6d9}.chip{color:var(--mint);border:1px solid #7eb79e75;padding:4px 9px;border-radius:4px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(30px,4.55vw,53px);line-height:1.11;letter-spacing:-1.85px;font-weight:650}
+header p{max-width:790px;margin-top:14px;color:#d4e7e8;font-size:17px}
+main{padding:25px 0 35px}
+.panel{background:white;border:1px solid var(--line);border-radius:12px;margin:0 0 19px;padding:24px 26px}
+h2{font-size:23px;line-height:1.22;letter-spacing:-.65px}h3{font-size:18px;letter-spacing:-.4px}
+.eyebrow,.caption,.note,small{color:var(--muted)}.note,small{font-size:13px}.lead{margin:7px 0 17px;color:var(--muted);font-size:15px}
+.title .eyebrow{color:var(--teal);margin-bottom:6px}
+.setup{padding:0 0 20px;align-items:flex-end}.setup>div{flex:1;min-width:220px}.setup .tune{display:grid;gap:9px;grid-template-columns:1fr auto;align-items:center}
+label{font-size:13px;font-weight:600}select{display:block;padding:10px 35px 10px 12px;width:100%;font:inherit;color:var(--ink);background:#f7faf8;border:1px solid #bdcfc7;border-radius:6px;margin-top:6px}
+input[type=range]{margin:0;height:26px;width:100%;accent-color:#007569}output{font:700 15px var(--mono);color:#00665b}
+button,select,input[type=range]{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #1d669f;outline-offset:3px}
+.reset{font:600 13px 'Segoe UI',Arial;color:var(--teal);background:none;border:1px solid var(--line);padding:7px 11px;border-radius:5px}
+.stats{border-top:1px solid var(--line);padding:20px 0 14px;display:grid;gap:18px;grid-template-columns:repeat(4,1fr)}
+.stat{display:flex;flex-direction:column;gap:4px}.stat b{font-size:clamp(24px,3.3vw,34px);line-height:1.24;letter-spacing:-1px;font-weight:630}.stat:last-child b{color:var(--teal)}
+.insight{background:#e9f5ed;border-left:3px solid var(--teal);padding:12px 15px;font-size:15px}
+.caption{letter-spacing:.8px}.muted{color:var(--muted)}
+.legend{gap:9px;justify-content:flex-start;font:12px var(--mono);color:var(--muted);margin:6px 0 10px}.swatch{width:74px;height:9px;border-radius:2px;background:linear-gradient(to right,#007466,#f5f5ee,#bf4821)}
+.scroll{overflow-x:auto;padding:3px 0}.map{display:grid;grid-template-columns:54px repeat(var(--nc,27),minmax(28px,1fr));gap:4px;align-items:center;min-width:var(--minmap,920px);margin:0 4px 5px}
+.map span{text-align:center;color:#486168;font:12px var(--mono)}.map .rowlabel{text-align:left;font-weight:700}
+.map button{height:36px;width:100%;font:13px var(--mono);border:none;border-radius:4px;position:relative;padding:0}.map button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:1px;z-index:1}.map button:hover{box-shadow:inset 0 0 0 2px #132e37}
+.map button.flag::after{content:'*';position:absolute;top:0;right:2px;font-size:11px}
+.detail{margin-top:14px;background:#f3f6f3;border-radius:7px;display:grid;grid-template-columns:1.5fr repeat(5,1fr);gap:10px;padding:17px 18px;align-items:center}
+.detail div{display:grid;gap:3px}.detail b{font-size:18px;font-weight:600;letter-spacing:-.2px}.detail .caption{font-size:10px}
+#reason{font-size:14px;margin:13px 0 0}.pane{padding-bottom:6px}table{border-collapse:collapse;min-width:675px;width:100%;font-size:14px}
+th,td{padding:10px 11px;text-align:right;white-space:nowrap;border-bottom:1px solid #e2e8e4}
+th{text-transform:uppercase;letter-spacing:.35px;font:600 11px var(--mono);color:#455e62;background:#f4f6f4}
+td:first-child,th:first-child{text-align:left}tr.here{background:#e3f4ed;color:#075444;font-weight:650}
+.negative{color:#a23b1c!important}.positive{color:#00685e!important}
+.method{display:grid;grid-template-columns:1fr 1fr;gap:26px}.method p{font-size:15px;color:#43585d;margin-top:8px}
+.method .caption{display:block;margin-bottom:6px;color:var(--teal)}
+footer{color:#51646a;font-size:12px;padding:0 4px}a{color:#006659;text-underline-offset:2px}footer p{margin-top:8px}
+@media(max-width:740px){
+.map .rowlabel{position:sticky;left:0;z-index:3;background:white;display:flex;align-items:center;height:100%;box-shadow:4px 0 0 white}
+.map button{scroll-margin-left:65px}
+.map span{font-size:11px}
+th:first-child,td:first-child{position:sticky;left:0;z-index:2;min-width:104px;max-width:112px;white-space:normal;line-height:1.3;background:white;box-shadow:1px 0 #e2e8e4}
+th:first-child{background:#f4f6f4}tr.here td:first-child{background:#e3f4ed}td,th{padding:7px 8px;font-size:12px}.scroll{scrollbar-width:thin}
+.detail .caption{letter-spacing:0}
+header{padding-top:17px}.mark{font-size:16px}.top{margin-bottom:18px}.top .eyebrow{display:none}.panel{padding:18px 15px}.setup{gap:13px}.stats{grid-template-columns:1fr 1fr;gap:17px 8px}.detail{grid-template-columns:1fr 1fr 1fr;gap:13px 7px;padding:14px}.detail b{font-size:15px}.method{grid-template-columns:1fr;gap:20px}h2{font-size:21px}.caption{font-size:10px}.stat small{font-size:12px}.setup>div{min-width:235px}header p{font-size:15px}h1{letter-spacing:-1px}}
+@media(min-width:741px){.onlymobile{display:none}}
+@media print{header{background:white;color:var(--ink);padding:10px 0}header p,header .eyebrow,.chip{color:var(--muted)}.setup,.reset{display:none}.panel{break-inside:avoid}.map{min-width:0;grid-template-columns:40px repeat(var(--nc,27),1fr);gap:2px}.map button{font-size:10px}*{print-color-adjust:exact}main,.wrap{width:100%}table{min-width:0}td,th{padding:5px}}
+
+.setup>div{min-width:185px}.period{min-width:205px}
+.replayplot{margin-top:18px}.replayplot svg{display:block;width:100%;margin-top:8px}
+.key{display:flex;flex-wrap:wrap;gap:10px 19px;font-size:13px}.key b{font-weight:600}
+.key i{display:inline-block;width:17px;height:3px;vertical-align:middle;margin-right:6px}
+.band{color:#445f65}.fit{display:grid;grid-template-columns:1fr 1fr;gap:12px 20px;margin-top:15px}
+.fit div{font:12px var(--mono);line-height:1.6}.fit span{display:block;background:#e2eae8;height:6px;border-radius:4px;overflow:hidden}.fit i{display:block;height:100%;background:#007569}
+#chipread{margin-top:14px;font:13px/1.6 var(--mono);color:#214c50;background:#e9f3f2;padding:12px;border-radius:6px}
+#trend text{fill:#52666e;font:12px var(--mono)}
+@media(max-width:740px){.setup>div{flex-basis:100%}.detail b{font-size:14px}.detail{grid-template-columns:repeat(3,minmax(0,1fr))}.fit{gap:10px}.fit div{font-size:11px}.legend{font-size:11px}.map{gap:3px}#trend text{font-size:10px}.panel{overflow:hidden}}
+</style></head>
+<body>
+<header><div class="wrap">
+<div class="top"><div class="mark"><svg width="33" height="30" viewBox="0 0 36 32" aria-hidden="true"><path fill="none" stroke="#9cf3c0" stroke-width="3" d="M2 27L17 4L33 27H25L17 15L10 27ZM8 21H29"/></svg>AETHER</div><span class="eyebrow">AION Quant Labs &nbsp; / &nbsp; Toronto virtual zone</span><span class="chip">Research replay &nbsp; v0.2</span></div>
+<h1>Power Trading LSTM Engine</h1>
+<p>In each 9 a.m. Toronto replay, AETHER uses seven days of price and grid features to forecast tomorrow’s evening electricity spreads. Compare the model with selling every hour.</p>
+</div></header>
+<main>
+<noscript>Open this offline report in a browser with JavaScript enabled. The complete data tables are also in the project archive.</noscript>
+<section class="panel">
+<div class="between"><div class="title"><div class="eyebrow" id="dates"></div><h2>Compare the trading rules</h2></div><button class="reset" id="reset">Reset assumptions</button></div>
+<p class="lead">Assume a 1 MW order clears in full for one hour. The LSTM buys above <nobr>+$2/MWh</nobr>, sells below <nobr>−$2/MWh</nobr> and passes otherwise. The optional filter skips sales when the estimated 90th percentile exceeds +$25/MWh. All amounts are CAD.</p>
+<div class="setup"><div class="period"><label for="period">Evaluation window</label><select id="period"><option value="all">All 27 days</option><option value="original">Original 21 days</option><option value="extension">Last 6 days</option></select></div><div><label for="models">Forecast model</label><select id="models"></select></div>
+<div class="tune"><label for="cost">Assumed cost per traded MWh</label><output id="price" for="cost"></output><input type="range" id="cost" min="0" max="5" step="0.25" value="1"><span class="note">$0 – $5</span></div></div>
+<div class="stats" aria-live="polite">
+<div class="stat"><span class="caption">Mean absolute error</span><b id="mae"></b><small id="compare"></small></div>
+<div class="stat"><span class="caption">Hours traded</span><b id="n"></b><small id="counts"></small></div>
+<div class="stat"><span class="caption">Simulated net P&amp;L</span><b id="pnl"></b><small id="benchmark"></small></div>
+<div class="stat"><span class="caption">Versus always selling</span><b id="edge"></b><small id="draw"></small></div>
+</div><div id="insight" class="insight"></div>
+<div class="replayplot"><div class="between"><h3>Cumulative net P&amp;L</h3><div class="key"><b><i style="background:#007569"></i>Selected model</b><b><i style="background:#bb592a"></i>Always sell</b></div></div>
+<div id="trend"></div><div class="note" id="periodNote"></div></div>
+</section>
+<section class="panel">
+<div class="title"><div class="eyebrow">01 &nbsp; / &nbsp; Hourly replay</div><h2>What happened at delivery?</h2></div>
+<p class="lead">Choose a cell to inspect one hour. Each cell shows the actual spread, rounded to the nearest dollar per MWh. The decision used only information available before the auction.</p>
+<div class="between"><div class="legend">Selling paid <i class="swatch"></i> Buying paid <span>· before costs</span></div><small>Hour ending (HE) in fixed EST &nbsp; · &nbsp; * IESO price flag</small></div>
+<div class="scroll" id="mapScroll"><div class="map" id="map"></div></div>
+<div class="detail" id="detail" aria-live="polite"></div>
+<p id="reason"></p><div id="chipread"></div>
+</section>
+<section class="panel">
+<div class="title"><div class="eyebrow">02 &nbsp; / &nbsp; Same delivery hours</div><h2>How do the models compare?</h2></div>
+<p class="lead">The LSTM needs seven consecutive feature days. “Grid trees · LSTM rows” uses exactly the same training endpoints. The other grid and matched price baselines can use a longer history.</p>
+<small class="onlymobile">Swipe across the table for P&amp;L and drawdown.</small><div class="scroll pane"><table><thead><tr><th>Model or rule</th><th>MAE $/MWh</th><th>Buys</th><th>Sells</th><th>Passes</th><th>Net P&amp;L</th><th>Max drawdown</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="note">Lower mean absolute error (MAE) means closer forecasts. Drawdown is the largest drop from a previous peak in cumulative end-of-day P&amp;L, including a starting balance of zero. Always-buy and always-sell rules make no price forecast.</p>
+</section>
+<section class="panel method"><div><span class="caption">03 &nbsp; / &nbsp; Model audit</span><h3>What the model knew</h3><p>The daily replay uses the day-ahead price for the day preceding delivery, earlier spreads and calendar information. The most recent evening outcome is from two days before delivery. Grid forecasts come from saved morning reports available by 7:30 a.m. EST the day before delivery.</p><p>The spread equals the average of 12 five-minute real-time prices minus the hourly day-ahead price. A virtual bid earns that spread. A virtual offer earns its negative.</p></div>
+<div><span class="caption">04 &nbsp; / &nbsp; Tang Nano 9K</span><h3>What fits on the FPGA?</h3><p>One multiplier handles all four LSTM gates. The routed design met the 27 MHz clock target. The simulated core took 10,029 cycles per window, about 0.37 ms at that clock. Serial transfer takes about 64 ms before USB overhead.</p><div class="fit" id="resources"></div><p>The fixed-point and floating-point models made the same 108 decisions. Hardware testing is pending. <a href="https://dl.sipeed.com/TANG/Nano%209K/2_Schematic/">Sipeed schematics</a></p></div></section>
+<footer><p><b>Research limits.</b> The 27 evaluation days cover one short period. An order is assumed to clear at the published price. The cost slider holds the decision rule fixed and does not represent the IESO fee schedule. Uplift, partial clears, collateral and price impact are not modelled separately. Public report values can differ from final settlement statements. No orders were sent.</p>
+<p><b>Sources.</b> IESO <a href="https://reports-public.ieso.ca/public/DAHourlyZonal/">day-ahead virtual zone prices</a>, <a href="https://reports-public.ieso.ca/public/RealtimeZonalEnergyPrices/">real-time virtual zone prices</a>, <a href="https://reports-public.ieso.ca/public/Adequacy3/">adequacy forecasts</a> and <a href="https://www.ieso.ca/-/media/Files/IESO/Document-Library/training/Introduction-to-Virtual-Trading.pdf">virtual trading guide</a>. This independent research project has no affiliation with the IESO.</p>
+<p>Copyright © 2004-2026 Independent Electricity System Operator, all rights reserved. This information is subject to the Terms of Use set out in the IESO’s website (<a href="https://www.ieso.ca/terms-of-use">www.ieso.ca</a>).</p>
+</footer></main>
+<script>
+const full=__SNAPSHOT__, fit=__FIT__;
+let D,days,selected;
+const names = {lstm:'LSTM · floating point',fixed_lstm:'LSTM · fixed point',guard:'LSTM · sell filter',chip:'Fixed LSTM · sell filter',aligned:'Grid trees · LSTM rows',ptree:'Boosted trees · prices',trees:'Boosted trees · prices + grid',price:'Ridge · prices',grid:'Ridge · prices + grid',long:'Ridge · longer price history',mean7:'Seven-day mean',zero:'Zero spread',offer:'Always sell day-ahead',bid:'Always buy day-ahead'};
+const ids=Object.keys(names), $=id=>document.getElementById(id), models=$('models'), cost=$('cost');
+const dateLabel=(d)=>new Date(d+'T12:00:00Z').toLocaleDateString('en-CA',{timeZone:'UTC',month:'short',day:'numeric'}).replace('.','');
+const fmt=(n,sign=false)=> (n<-0.00001?'−':sign&&n>0.00001?'+':'')+'$'+Math.abs(n).toFixed(2);
+const sum=a=>a.reduce((prev,v)=>prev+v,0);
+const css=v=>v<0?'negative':v>0?'positive':'';
+const period=$('period');
+function updatePeriod(){
+  D=full.filter(r=>period.value==='all'||(period.value==='extension'?r.d>'2026-12-16':r.d<='2026-12-16'));
+  days=[...new Set(D.map(r=>r.d))];
+  selected=D.findIndex(r=>r.d===(period.value==='extension'?'2026-12-22':'2026-12-15')&&r.h===19);
+  $('dates').textContent=dateLabel(days[0])+' – '+dateLabel(days.at(-1))+' 2026  /  '+days.length+' days  /  '+D.length+' hours';
+  $('map').innerHTML='';
+  $('map').style.setProperty('--nc',days.length);
+  $('map').style.setProperty('--minmap',(54+days.length*32)+'px');
+  heat();render();showFocus();
+}
+$('resources').innerHTML=Object.entries(fit).map(([key,[v,n]])=>'<div>'+({DFF:'Registers',MULT18X18:'18 × 18',LUT4:'LUT4',BSRAM:'BSRAM'})[key]+' &nbsp;'+v+' / '+n+'<span><i style="width:'+100*v/n+'%"></i></span></div>').join('');
+for(const k of ids.slice(0,-2))models.add(new Option(names[k],k));
+function stats(key,c){
+  const daily=days.map(()=>0),err=[];
+  let buys=0,sells=0,gross=0;
+  for(let i=0;i<D.length;i++){
+    const r=D[i], [pred,side]=r.m[key];
+    gross+=side*r.s;
+    if(pred!==null)err.push(Math.abs(r.s-pred));
+    if(side>0)buys++;
+    if(side<0)sells++;
+    daily[Math.floor(i/4)]+=side*r.s-Math.abs(side)*c;
+  }
+  let peak=0,equity=0,dd=0;
+  for(const n of daily){equity+=n;peak=Math.max(peak,equity);dd=Math.max(dd,peak-equity)}
+  return {daily,buys,sells,gross,net:equity,n:buys+sells,mae:err.length?sum(err)/err.length:null,dd};
+}
+function heat(){
+  const map=$('map');
+  const span=(t,cl='')=>{const x=document.createElement('span');x.textContent=t;x.className=cl;map.appendChild(x)};
+  span('EST','rowlabel');
+  for(const d of days)span(d.endsWith('01')?'Dec 1':String(+d.slice(-2)));
+  for(const h of [17,18,19,20]){
+    span('HE '+h,'rowlabel');
+    D.forEach((r,i)=>{
+      if(r.h!==h)return;
+      const b=document.createElement('button'), u=Math.min(1,Math.abs(r.s)/40)**0.67, rgb=r.s<0?[0,111,100]:[178,61,20];
+      b.id='cell'+i;
+      const text=dateLabel(r.d)+' HE '+h+', spread '+fmt(r.s,true)+' per MWh';
+      b.title=text;b.setAttribute('aria-label',text);
+      b.style.backgroundColor='rgb('+rgb.map((v,j)=>Math.round((j===2?238:245)*(1-u)+u*v)).join(',')+')';
+      b.style.color=u>.66?'white':'#122e35';
+      b.textContent=(Math.abs(r.s)<.5?0:Math.round(r.s)).toString().replace('-','−');
+      if(r.flag)b.className='flag';
+      b.onclick=()=>{selected=i;detail()};
+      map.appendChild(b);
+    })
+  }
+}
+function detail(){
+  const r=D[selected], [pred,side]=r.m[models.value], c=Number(cost.value);
+  const net=side*r.s-Math.abs(side)*c, label=side<0?'Sell':side>0?'Buy':'Pass';
+  D.forEach((_,i)=>$('cell'+i).setAttribute('aria-pressed',String(i===selected)));
+  const fields=[[dateLabel(r.d)+' · HE '+r.h,label+' day-ahead'],['Forecast',fmt(pred,true)],['Day-ahead',fmt(r.da)],['Real-time',fmt(r.rt)],['Spread',fmt(r.s,true)],['Net P&L',fmt(net,true)]];
+  if(!side)fields[0][1]='Pass';
+  $('detail').innerHTML=fields.map(([k,v],i)=>'<div><span class="caption">'+k+'</span><b class="'+(i===5?css(net):'')+'">'+v+'</b></div>').join('');
+  const vetoed=(models.value==='guard'||models.value==='chip')&&side===0&&pred<-2&&r.q>25;
+  $('chipread').textContent='LSTM for this hour  •  Float '+fmt(r.m.lstm[0],true)+'  /  Fixed '+fmt(r.m.fixed_lstm[0],true)+'  /  Q90 '+fmt(r.q,true)+' per MWh  /  Sell filter '+(r.v?'skipped a sale':'left the decision unchanged');
+  const thought=vetoed?'The sell filter skipped this hour. The forecast upper bound was '+fmt(r.q,true)+'/MWh.':side===0?'The forecast was within the $2 band, so the model passed.':side<0?'For a sale, gross P&L equals the day-ahead price minus real-time for 1 MWh.':'For a purchase, gross P&L equals real-time minus the day-ahead price for 1 MWh.';
+  $('reason').textContent=thought+' '+(side?'The assumed cost was '+fmt(c)+' for this hour. ':'')+(r.flag?'This hour includes a flagged real-time price, retained as published.':'');
+}
+function chart(a,o){
+  const line=arr=>{const points=[0];for(const v of arr)points.push(points.at(-1)+v);return points};
+  const va=line(a.daily),vo=line(o.daily),all=va.concat(vo);
+  const w=Math.max(260,$('trend').clientWidth),h=w<500?184:214,l=w<500?50:64,r=w-10,top=14,bot=h-28;
+  const ymin=Math.min(...all),ymax=Math.max(...all),extent=ymax-ymin||1;
+  const step=Math.pow(10,Math.floor(Math.log10(extent/4)));
+  const tick=[1,2,2.5,5,10].map(t=>t*step).find(t=>t>=extent/4);
+  const lo=Math.floor(ymin/tick)*tick,hi=Math.ceil(ymax/tick)*tick|| (ymin===0?tick:0);
+  const x=i=>l+(r-l)*i/days.length,y=v=>bot-(v-lo)/(hi-lo)*(bot-top);
+  let s='<svg role="img" aria-label="Cumulative daily simulated profit compared with selling all evening hours" viewBox="0 0 '+w+' '+h+'">';
+  if(days.length===27)s+='<rect x="'+x(21)+'" y="'+top+'" width="'+(r-x(21))+'" height="'+(bot-top)+'" fill="#fff5e3"/>';
+  for(let v=lo;v<=hi+.00001;v+=tick){
+    s+='<path d="M'+l+' '+y(v)+' H'+r+'" stroke="'+(v===0?'#94a5a3':'#e1e9e5')+'"/><text text-anchor="end" x="'+(l-7)+'" y="'+(y(v)+4)+'">'+Math.round(v)+'</text>';
+  }
+  for(const [v,c,dash] of [[vo,'#bb592a','6 4'],[va,'#007569','none']]){
+    s+='<polyline fill="none" stroke-width="2.4" stroke="'+c+'" stroke-dasharray="'+dash+'" points="'+v.map((n,i)=>x(i)+','+y(n)).join(' ')+'"/><circle cx="'+r+'" cy="'+y(v.at(-1))+'" r="3.5" fill="'+c+'"/>';
+  }
+  const k=w<500?2:Math.min(6,days.length-1);
+  for(let j=0;j<=k;j++){
+    const i=Math.round((days.length-1)*j/k);
+    s+='<text text-anchor="'+(j===k?'end':j?'middle':'start')+'" x="'+(j===0?l:x(i+1))+'" y="'+(h-5)+'">'+dateLabel(days[i])+'</text>';
+  }
+  $('trend').innerHTML=s+'</svg>';
+  $('periodNote').textContent=days.length===27?'The shaded area marks the six added days. Select “Last 6 days” to compare results starting from zero.':'Each curve starts at zero. Every point after the start includes all four hours for that day.';
+}
+function render(){
+  const c=+cost.value,k=models.value,s=Object.fromEntries(ids.map(id=>[id,stats(id,c)])),a=s[k],o=s.offer;
+  $('price').textContent=fmt(c);
+  $('mae').textContent=fmt(a.mae);
+  const m=(a.mae/s.mean7.mae-1)*100;
+  $('compare').textContent=(Math.abs(m)<1e-6?'Same as 7-day mean':Math.abs(m).toFixed(1)+'% '+(m<0?'below':'above')+' 7-day MAE');
+  $('n').textContent=a.n+' / '+D.length;
+  $('counts').textContent=a.buys+' buys · '+a.sells+' sells · '+(D.length-a.n)+' passes';
+  $('pnl').textContent=fmt(a.net,true);
+  $('benchmark').textContent='Always sell '+fmt(o.net,true);
+  $('edge').textContent=fmt(a.net-o.net,true);
+  $('edge').className=css(a.net-o.net);
+  $('draw').textContent='Max drawdown '+fmt(a.dd);
+  const delta=a.gross-o.gross, saved=c*(o.n-a.n), skips=D.length-a.n;
+  $('insight').textContent='Before costs, the model '+(delta<0?'trailed':'led')+' the always-sell rule by '+fmt(Math.abs(delta))+'. Skipping '+skips+' hours saved '+fmt(saved)+' in assumed costs.';
+  chart(a,o);
+  $('rows').innerHTML=ids.map(id=>{
+    const a=s[id];
+    return '<tr class="'+(k===id?'here':'')+'"><td>'+names[id]+'</td><td>'+(a.mae===null?'—':a.mae.toFixed(2))+'</td><td>'+a.buys+'</td><td>'+a.sells+'</td><td>'+(D.length-a.n)+'</td><td class="'+css(a.net)+'">'+fmt(a.net,true)+'</td><td>'+fmt(a.dd)+'</td></tr>';
+  }).join('');
+  detail();
+}
+function showFocus(){const sc=$('mapScroll');const b=$('cell'+selected);sc.scrollLeft+=b.getBoundingClientRect().left-sc.getBoundingClientRect().left-sc.clientWidth/2+b.clientWidth/2}
+models.addEventListener('change',render);cost.addEventListener('input',render);
+period.onchange=updatePeriod;
+$('reset').onclick=()=>{cost.value=1;models.value='lstm';period.value='all';updatePeriod()};
+window.addEventListener('resize',render);
+updatePeriod();
+</script></body></html>

@@ -1,0 +1,6 @@
+Post-route estimate 96.24 MHz. Target 27 MHz.
+LUT4 1290/8640
+DFF 723/6480
+BSRAM 2/26
+MULT18X18 1/20
+Built build/aether.fs, SHA-256 9678e7bc985b0cdea1a4d5b5bcd2f3db74216465210d2965633fa8634cf89528

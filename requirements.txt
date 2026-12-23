@@ -1,0 +1,6 @@
+numpy>=1.26,<3
+scikit-learn>=1.5,<1.9
+tzdata>=2024.1
+
+torch>=2.8,<3
+pyserial==3.5

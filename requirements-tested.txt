@@ -1,0 +1,10 @@
+# Reference environment for the included replay, using Python 3.12.
+numpy==2.3.5
+scipy==1.17.0
+scikit-learn==1.8.0
+joblib==1.5.3
+threadpoolctl==3.6.0
+tzdata==2026.6
+
+torch==2.8.0
+pyserial==3.5

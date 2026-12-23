@@ -1,0 +1,4 @@
+# Separate build environment. The training environment is not required for this step.
+yowasp-yosys==0.72.0.0.post1310
+yowasp-nextpnr-himbaechel-gowin==0.11.1.0.post826
+apycula==0.32

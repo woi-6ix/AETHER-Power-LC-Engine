@@ -1,0 +1,16 @@
+__pycache__/
+.venv/
+*.pyc
+*.vvp
+cache/
+fresh_data/
+sensitivity/
+.DS_Store
+.ruff_cache/
+fresh_results/
+
+build/
+.eda/
+paper_runs/
+*.part
+hardware/vendor/

@@ -1,0 +1,54 @@
+{
+  "lstm": {
+    "original": {
+      "hours": 84,
+      "q": 0.9,
+      "sell_limit": 25.0,
+      "exceedances": 9,
+      "mean_pinball": 4.744445570640155,
+      "skipped_sales": 28,
+      "plain_action_changes": 0,
+      "fixed_action_changes": 0,
+      "max_error": 0.10058212280273438,
+      "mean_error": 0.02897199278786069
+    },
+    "extension": {
+      "hours": 24,
+      "q": 0.9,
+      "sell_limit": 25.0,
+      "exceedances": 1,
+      "mean_pinball": 3.514895648305624,
+      "skipped_sales": 3,
+      "plain_action_changes": 0,
+      "fixed_action_changes": 0,
+      "max_error": 0.07477807998657227,
+      "mean_error": 0.026298234860102337
+    },
+    "all": {
+      "hours": 108,
+      "q": 0.9,
+      "sell_limit": 25.0,
+      "exceedances": 10,
+      "mean_pinball": 4.471212254565816,
+      "skipped_sales": 31,
+      "plain_action_changes": 0,
+      "fixed_action_changes": 0,
+      "max_error": 0.10058212280273438,
+      "mean_error": 0.028377824359469943
+    }
+  },
+  "start": "2026-11-26",
+  "end": "2026-12-22",
+  "days": 27,
+  "price_hours": 360,
+  "source_days": 90,
+  "grid_days": 48,
+  "flagged_hours": 6,
+  "flagged_test_hours": 1,
+  "threshold": 2.0,
+  "cost": 1.0,
+  "model_vectors": 108,
+  "test_vectors": 1010,
+  "max_quantization_error": 0.008095534372047908,
+  "changed_actions": 0
+}

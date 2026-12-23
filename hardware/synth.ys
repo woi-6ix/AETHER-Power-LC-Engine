@@ -1,0 +1,5 @@
+read_verilog -sv hardware/rtl/lstm_core.sv hardware/rtl/uart.sv hardware/rtl/aether_top.sv
+hierarchy -check -top aether_top
+synth_gowin -family gw1n -top aether_top -json build/aether.json
+check -assert
+stat
