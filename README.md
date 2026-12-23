@@ -1,4 +1,4 @@
-# AETHER — Power Trading LSTM Engine
+# AETHER - Power Trading LSTM Engine
 
 **AION Quant Labs · Ontario electricity research · v0.3 · December 23, 2026**
 
